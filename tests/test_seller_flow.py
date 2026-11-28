@@ -291,3 +291,18 @@ class SellerFlowTests(DbTestCase):
         order = self.client.get("/api/seller/orders?view=all").json()["orders"][0]
         detail = self.client.get(f"/api/seller/orders/{order['id']}").json()
         self.assertEqual(detail["phone"], "+923217654321")  # shown to the order's own seller only
+
+    def test_unbuilt_live_courier_refuses_and_nothing_ships(self):
+        self.signup()
+        lawn = self.add_products()["Lawn suit 3 piece"]
+        r = self.shop_order("ali-fashion", [{"product_id": lawn["id"], "qty": 1}])
+        self.drain()
+        order = self.order_by_ref(r.json()["ref"])
+        self.q("update sellers set courier='postex'")
+        with patch.dict(os.environ, {"COURIER_PROVIDER": ""}):
+            ship = self.client.post(f"/api/seller/orders/{order['id']}/ship", json={})
+        self.assertEqual(ship.status_code, 502)
+        self.assertEqual(ship.json()["detail"]["code"], "courier_failed")
+        self.assertEqual(self.order_by_ref(order["ref"])["status"], "cleared")
+        self.assertEqual(self.q1("select count(*) from billing_events")[0], 0)
+        self.assertEqual(self.client.put("/api/seller/settings", json={"courier": "postex"}).status_code, 422)

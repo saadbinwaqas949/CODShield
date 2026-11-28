@@ -182,7 +182,8 @@ class SettingsIn(BaseModel):
     shop_name: str | None = Field(default=None, min_length=2, max_length=80)
     language: Literal["ur", "roman"] | None = None
     confirm_method: Literal["link", "call", "none"] | None = None
-    courier: Literal["manual", "postex"] | None = None
+    # PostEx is not offered until its booking fields are verified (couriers/postex.py).
+    courier: Literal["manual"] | None = None
     baseline_return_pct: float | None = Field(default=None, ge=0, le=100)
     return_cost_rs: int | None = Field(default=None, ge=0, le=100000)
 

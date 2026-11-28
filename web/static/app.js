@@ -578,7 +578,7 @@
           ${radio("cm", "link", "cm_link", me.confirm_method === "link")}${radio("cm", "none", "cm_none", me.confirm_method === "none")}
           ${radio("cm", "call", "cm_call", me.confirm_method === "call")}</div>
         <div class="card"><h3>${esc(t("courier_setting"))}</h3>
-          ${radio("co", "manual", "co_manual", me.courier !== "postex")}${radio("co", "postex", "co_postex", me.courier === "postex")}</div>
+          ${radio("co", "manual", "co_manual", true)}<p class="small muted">${esc(t("co_soon"))}</p></div>
         <div class="card"><label for="bl">${esc(t("baseline"))}</label><input id="bl" inputmode="numeric" value="${esc(me.baseline_return_pct ?? "")}" placeholder="25">
           <label for="rc">${esc(t("return_cost"))}</label><input id="rc" inputmode="numeric" value="${esc(me.return_cost_rs ?? "")}" placeholder="400">
           <p class="small muted">${esc(t("baseline_help"))}</p></div>

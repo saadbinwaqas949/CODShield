@@ -83,7 +83,7 @@
       // settings
       settings_title: "Settings", language: "Zabaan", confirm_method: "Tasdeeq kaise ho?",
       cm_link: "Main WhatsApp se link bhejunga (muft)", cm_call: "Automatic call (abhi test nahi hui)", cm_none: "Main khud faisla karunga",
-      courier_setting: "Courier", co_manual: "Main khud courier book karta hoon", co_postex: "PostEx (API token chahiye, abhi test nahi hua)",
+      courier_setting: "Courier", co_manual: "Main khud courier book karta hoon", co_soon: "Courier se seedha booking (PostEx waghaira) abhi nahi. Jab shuru hogi, yahan bataya jayega.",
       baseline: "Pehle kitne % orders wapas aate thay? (aap ka andaza)", return_cost: "Ek wapsi par kitna nuqsan hota hai? (Rs)",
       baseline_help: "Yeh sirf aap ke natije ke muqable ke liye hai.",
       // usage
@@ -181,7 +181,7 @@
       m_help: "مدد", logout: "لاگ آؤٹ",
       settings_title: "سیٹنگز", language: "زبان", confirm_method: "تصدیق کیسے ہو؟",
       cm_link: "میں واٹس ایپ سے لنک بھیجوں گا (مفت)", cm_call: "خودکار کال (ابھی ٹیسٹ نہیں ہوئی)", cm_none: "میں خود فیصلہ کروں گا",
-      courier_setting: "کورئیر", co_manual: "میں خود کورئیر بُک کرتا ہوں", co_postex: "پوسٹ ایکس (API ٹوکن چاہیے، ابھی ٹیسٹ نہیں ہوا)",
+      courier_setting: "کورئیر", co_manual: "میں خود کورئیر بُک کرتا ہوں", co_soon: "کورئیر سے سیدھی بکنگ (پوسٹ ایکس وغیرہ) ابھی نہیں۔ جب شروع ہوگی، یہاں بتایا جائے گا۔",
       baseline: "پہلے کتنے فیصد آرڈر واپس آتے تھے؟ (آپ کا اندازہ)", return_cost: "ایک واپسی پر کتنا نقصان ہوتا ہے؟ (روپے)",
       baseline_help: "یہ صرف آپ کے نتائج کے مقابلے کے لیے ہے۔",
       usage_title: "قیمت اور استعمال", plan_line1: "ہر مہینے پہلے {free} بھیجے گئے آرڈر مفت۔",
