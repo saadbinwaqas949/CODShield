@@ -8,6 +8,7 @@ import psycopg2
 from phone_crypto import encrypt_phone, normalize_phone_pk
 
 import events as ev
+from config import hash_salt
 
 load_dotenv()
 
@@ -15,13 +16,15 @@ load_dotenv()
 # Create a salted lookup hash from a normalized phone number.
 def hash_phone(phone):
     digits = normalize_phone_pk(phone).lstrip("+")
-    salt = os.getenv("HASH_SALT") or "codshield-salt-"
-    return hashlib.sha256((salt + digits).encode("utf-8")).hexdigest()
+    return hashlib.sha256((hash_salt() + digits).encode("utf-8")).hexdigest()
 
 
 # Find or create a customer and start a conversation.
-def start_conversation(cur, phone, shop_name="Demo Store", name=None):
-    cur.execute("select id from sellers where name=%s", (shop_name,))
+def start_conversation(cur, phone, shop_name="Demo Store", name=None, slug=None):
+    if slug:
+        cur.execute("select id from sellers where slug=%s", (slug,))
+    else:
+        cur.execute("select id from sellers where name=%s", (shop_name,))
     seller_id = cur.fetchone()[0]
     ph = hash_phone(phone)
     enc = psycopg2.Binary(encrypt_phone(phone))
@@ -38,8 +41,8 @@ def start_conversation(cur, phone, shop_name="Demo Store", name=None):
         cur.execute("insert into customers (id,seller_id,phone_hash,phone_enc,name) values (%s,%s,%s,%s,%s)",
                     (cust_id, seller_id, ph, enc, name))
     conv_id = uuid4()
-    cur.execute("insert into conversations (id,seller_id,customer_id) values (%s,%s,%s)",
-                (conv_id, seller_id, cust_id))
+    cur.execute("insert into conversations (id,seller_id,customer_id,channel) values (%s,%s,%s,%s)",
+                (conv_id, seller_id, cust_id, "web"))
     return seller_id, conv_id, ph
 
 

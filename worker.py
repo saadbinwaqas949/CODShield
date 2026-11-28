@@ -4,7 +4,7 @@ import time
 from pydantic import TypeAdapter
 
 import events as ev
-from db import connect, mark_done
+from db import connect, mark_done, save_event
 from handlers import HANDLERS
 
 
@@ -113,11 +113,27 @@ def process_one(conn):
         cur.close()
 
 
+def handle_now(cur, event):
+    """Save an event and run its handlers inside the caller's transaction.
+
+    Used for seller taps (Ship, Confirm, Cancel, Delivered) so the app can show the
+    result at once. Events those handlers create still go to the queue.
+    Returns False if the same event (idempotency key) was already saved."""
+    save_event(cur, event)
+    if cur.rowcount == 0:
+        return False
+    for handler in HANDLERS.get(event.type, []):
+        handler(cur, event)
+    mark_done(cur, event.event_id)
+    return True
+
+
 # Keep polling through temporary database outages until the process is stopped.
-def main():
+def main(stop=None):
+    """Run until Ctrl+C, or until `stop` (a threading.Event) is set."""
     conn = None
     try:
-        while True:
+        while not (stop and stop.is_set()):
             try:
                 if conn is None or conn.closed:
                     conn = connect()

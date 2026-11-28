@@ -49,11 +49,11 @@ class AddressCleanTests(unittest.TestCase):
 
     # Verify phone and address hashes share configured salt.
     def test_phone_and_address_hashes_share_configured_salt(self):
-        with patch.dict(os.environ, {"HASH_SALT": "test-salt"}):
+        with patch.dict(os.environ, {"HASH_SALT": "test-salt-0123456789"}):
             phone = hash_phone("0300-1234567")
             address = clean_address("House 5, DHA Phase 5, Lahore")
-            expected_phone = hashlib.sha256(b"test-salt923001234567").hexdigest()
-            expected_address = hashlib.sha256(b"test-salt5|phase 5|dha|lahore").hexdigest()
+            expected_phone = hashlib.sha256(b"test-salt-0123456789923001234567").hexdigest()
+            expected_address = hashlib.sha256(b"test-salt-01234567895|phase 5|dha|lahore").hexdigest()
         self.assertEqual(phone, expected_phone)
         self.assertEqual(address["addr_hash"], expected_address)
 

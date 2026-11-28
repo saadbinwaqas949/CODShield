@@ -1,0 +1,102 @@
+"""Admin view for us (/api/admin/*): every seller's usage, bill, link rates and
+AI cost. No customer names, phones or addresses are returned."""
+import os
+import secrets
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+
+import billing
+from config import admin_token
+from deps import get_db
+
+router = APIRouter(prefix="/api/admin")
+
+
+def require_admin(x_admin_token: str | None = Header(default=None)):
+    expected = admin_token()
+    if not expected:
+        raise HTTPException(status_code=503, detail="admin_not_configured")
+    if not x_admin_token or not secrets.compare_digest(x_admin_token, expected):
+        raise HTTPException(status_code=401, detail="admin_sign_in_required")
+
+
+def _usd(tokens_in, tokens_out):
+    try:
+        rate_in = float(os.getenv("GEMINI_INPUT_USD_PER_MILLION", ""))
+        rate_out = float(os.getenv("GEMINI_OUTPUT_USD_PER_MILLION", ""))
+    except ValueError:
+        return None
+    return round(((tokens_in or 0) * rate_in + (tokens_out or 0) * rate_out) / 1_000_000, 4)
+
+
+@router.get("/overview", dependencies=[Depends(require_admin)])
+def overview(conn=Depends(get_db)):
+    cur = conn.cursor()
+    try:
+        tz = billing.TZ
+        cur.execute("""
+            select s.id, s.name, s.slug, s.created_at, s.first_order_at, s.last_seen_at,
+              s.confirm_method, s.courier,
+              (select count(*) from products p where p.seller_id=s.id and p.active),
+              (select count(*) from orders o where o.seller_id=s.id),
+              (select count(*) from billing_events b where b.seller_id=s.id and
+                 date_trunc('month', timezone(%s, b.created_at)) = date_trunc('month', timezone(%s, now()))),
+              (select count(*) from orders o where o.seller_id=s.id and o.status in ('refused','returned')),
+              (select count(*) from orders o where o.seller_id=s.id and o.status='delivered'),
+              (select count(*) filter (where cs.sent_at is not null) from call_sessions cs
+                 join orders o on o.id=cs.order_id where o.seller_id=s.id and cs.provider='link'),
+              (select count(*) filter (where cs.opened_at is not null) from call_sessions cs
+                 join orders o on o.id=cs.order_id where o.seller_id=s.id and cs.provider='link'),
+              (select count(*) from confirmation_calls cc join orders o on o.id=cc.order_id
+                 where o.seller_id=s.id),
+              (select coalesce(sum(tokens_in),0) from agent_runs a where a.seller_id=s.id
+                 or a.order_id in (select id from orders where seller_id=s.id)),
+              (select coalesce(sum(tokens_out),0) from agent_runs a where a.seller_id=s.id
+                 or a.order_id in (select id from orders where seller_id=s.id)),
+              (select count(*) from billing_events b where b.seller_id=s.id)
+            from sellers s order by s.created_at desc limit 500""", (tz, tz))
+        sellers = []
+        for r in cur.fetchall():
+            ai_cost = _usd(r[16], r[17])
+            shipped_all = r[18]
+            sellers.append({
+                "shop": r[1], "slug": r[2], "created_at": r[3].isoformat(),
+                "minutes_to_first_order": round((r[4] - r[3]).total_seconds() / 60, 1) if r[4] else None,
+                "last_seen_at": r[5].isoformat() if r[5] else None,
+                "confirm_method": r[6], "courier": r[7], "products": r[8], "orders": r[9],
+                "shipped_this_month": r[10], "bill_this_month_rs": billing.bill_for(r[10]),
+                "returned": r[11], "delivered": r[12],
+                "links_sent": r[13], "links_opened": r[14], "confirmations_answered": r[15],
+                "ai_tokens_in": r[16], "ai_tokens_out": r[17], "ai_cost_usd": ai_cost,
+                "ai_cost_usd_per_shipped": round(ai_cost / shipped_all, 4) if ai_cost and shipped_all else None,
+            })
+        cur.execute("select coalesce(sum(tokens_in),0), coalesce(sum(tokens_out),0), count(*) from agent_runs")
+        tin, tout, runs = cur.fetchone()
+        cur.execute("select type, last_error, created_at from events where failed_at is not null "
+                    "order by created_at desc limit 20")
+        failed = [{"type": t, "error": e, "at": c.isoformat()} for t, e, c in cur.fetchall()]
+        cur.execute("select count(*) from events where processed_at is null")
+        queued = cur.fetchone()[0]
+        active_7d = sum(1 for s in sellers if s["last_seen_at"] and s["last_seen_at"] >= _days_ago(7))
+        return {
+            "totals": {
+                "sellers": len(sellers), "active_7d": active_7d,
+                "with_first_order": sum(1 for s in sellers if s["minutes_to_first_order"] is not None),
+                "orders": sum(s["orders"] for s in sellers),
+                "shipped_this_month": sum(s["shipped_this_month"] for s in sellers),
+                "bill_this_month_rs": sum(s["bill_this_month_rs"] for s in sellers),
+                "links_sent": sum(s["links_sent"] for s in sellers),
+                "links_opened": sum(s["links_opened"] for s in sellers),
+                "ai_runs": runs, "ai_cost_usd": _usd(tin, tout),
+                "events_queued": queued,
+            },
+            "ai_cost_configured": _usd(0, 0) is not None,
+            "sellers": sellers, "failed_events": failed,
+        }
+    finally:
+        cur.close()
+
+
+def _days_ago(days):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()

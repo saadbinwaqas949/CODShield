@@ -109,3 +109,57 @@ def ask_json(system, history, cur=None):
         "tokens_in": total_tokens_in if usage_seen else None,
         "tokens_out": total_tokens_out if usage_seen else None,
     }
+
+
+# ---------- Native Gemini API: JSON out, text/image/audio in ----------
+GEMINI_NATIVE_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+class AIUnavailable(RuntimeError):
+    """AI is switched off (AI_PROVIDER=fake or no key) or the request failed."""
+
+
+def generate_json(prompt, parts=(), cur=None, agent="parser", seller_id=None, model=None,
+                  max_tokens=None):
+    """Ask Gemini for one JSON value. `parts` are extra inputs, for example
+    {"inline_data": {"mime_type": "image/jpeg", "data": <base64>}}.
+    Token use is logged to agent_runs (no prompt text is stored)."""
+    from config import ai_enabled
+    if not ai_enabled():
+        raise AIUnavailable("ai_off")
+    model = model or os.getenv("GEMINI_PARSER_MODEL") or os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+    timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "15")) * 2
+    config = {"responseMimeType": "application/json", "temperature": 0.1,
+              "maxOutputTokens": int(max_tokens or os.getenv("LLM_MAX_TOKENS", "1500"))}
+    if model.startswith("gemini-3"):
+        config["thinkingConfig"] = {"thinkingLevel": "low"}
+    body = {"contents": [{"role": "user", "parts": [{"text": prompt}, *parts]}],
+            "generationConfig": config}
+    started = time.perf_counter()
+    tokens_in = tokens_out = None
+    try:
+        with httpx.Client(trust_env=False, timeout=timeout) as client:
+            resp = client.post(GEMINI_NATIVE_URL.format(model=model), json=body,
+                               headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+        if resp.status_code != 200:
+            raise AIUnavailable(f"http_{resp.status_code}")
+        data = resp.json()
+        usage = data.get("usageMetadata") or {}
+        tokens_in = usage.get("promptTokenCount")
+        tokens_out = (usage.get("candidatesTokenCount") or 0) + (usage.get("thoughtsTokenCount") or 0)
+        candidates = data.get("candidates") or []
+        parts_out = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+        text = "".join(p.get("text", "") for p in parts_out if not p.get("thought"))
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            raise AIUnavailable("bad_json")
+    except httpx.HTTPError as exc:
+        raise AIUnavailable(type(exc).__name__)
+    finally:
+        if cur is not None:
+            cur.execute(
+                "insert into agent_runs (agent,model,tokens_in,tokens_out,latency_ms,seller_id) "
+                "values (%s,%s,%s,%s,%s,%s)",
+                (agent, model, tokens_in, tokens_out, int((time.perf_counter() - started) * 1000), seller_id))

@@ -78,7 +78,7 @@ def _score(total_amount, is_first_time, order_hour, recent_orders, phone_flagged
     if recent_orders >= 2:
         add(min(0.14, 0.05 + 0.03 * (recent_orders - 1)), "Several recent orders from this customer.")
     if phone_flagged:
-        add(0.24, "Phone is flagged in the shared return history.")
+        add(0.24, "This phone had 2 or more refused or returned orders with this shop.")
     if refused or returned:
         add(min(0.20, 0.06 * (refused + returned)) * history_weight,
             "Past orders were refused or returned.")

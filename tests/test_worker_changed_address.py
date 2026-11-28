@@ -171,7 +171,7 @@ class ProjectReliabilityTests(unittest.TestCase):
                 return (existing_id,)
 
         cur = ExistingSessionCursor()
-        requested = SimpleNamespace(order_id=ORDER_ID, attempt=1)
+        requested = SimpleNamespace(order_id=ORDER_ID, attempt=1, seller_id=uuid4())
         with patch.dict(os.environ, {"CALL_PROVIDER": "twilio"}), \
                 patch.object(handlers.twilio_calls, "start_call") as dial, \
                 patch.object(handlers, "order_context") as load_context:

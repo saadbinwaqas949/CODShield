@@ -19,6 +19,7 @@ from risk import apply_customer_credibility, score_order
 from address_clean import clean_address
 from call_agent import order_context
 from call_providers import browser as browser_calls, twilio as twilio_calls
+import couriers
 
 PKT = timezone(timedelta(hours=5))  # Pakistan time
 
@@ -87,8 +88,9 @@ def find_product(products, name):
 
 # Check whether a product image URL is allowed.
 def _is_product_image_url(url):
-    return isinstance(url, str) and (
+    return isinstance(url, str) and bool(
         url.startswith("https://") or
+        re.fullmatch(r"/img/[a-f0-9]{32}", url) or
         re.fullmatch(r"/product-images/[a-f0-9]{32}\.(?:jpg|png|webp)", url)
     )
 
@@ -477,9 +479,11 @@ def create_order(cur, e, order, products, prepared=None):
                 (addr_id, cust, address))
     cur.execute("update customers set name=%s where id=%s",
                 (prepared["customer_name"], cust))
-    cur.execute("insert into orders (id,seller_id,customer_id,address_id,conversation_id,total_amount) "
-                "values (%s,%s,%s,%s,%s,%s)",
-                (order_id, e.seller_id, cust, addr_id, e.conversation_id, total))
+    cur.execute("insert into orders (id,seller_id,customer_id,address_id,conversation_id,source,total_amount) "
+                "values (%s,%s,%s,%s,%s,%s,%s)",
+                (order_id, e.seller_id, cust, addr_id, e.conversation_id, "chat_link", total))
+    cur.execute("update sellers set first_order_at=now() where id=%s and first_order_at is null",
+                (e.seller_id,))
     for item in items:
         cur.execute("insert into order_items (order_id,product_id,qty,unit_price) "
                     "values (%s,%s,%s,%s)",
@@ -530,6 +534,12 @@ def address_cleaner(cur, e):
         addr_hash=cleaned["addr_hash"], quality_score=cleaned["quality_score"]))
 
 
+# Phone outcome history is kept per seller. Sharing it across sellers needs legal
+# review first (docs/OWNER_TODO.md), so the stored key mixes in the seller id.
+def phone_entity_hash(seller_id, phone_hash):
+    return hashlib.sha256(f"{seller_id}:{phone_hash}".encode()).hexdigest()
+
+
 # ---------- 3. RISK ENGINE  (order.created) ----------
 # Score an order using address, phone, and completed-order history.
 def risk_engine(cur, e):
@@ -542,7 +552,7 @@ def risk_engine(cur, e):
                 "and created_at > now() - interval '24 hours'", (e.customer_id, e.order_id))
     recent = cur.fetchone()[0]
     cur.execute("select flagged from risk_entities where entity_type='phone' and entity_hash=%s",
-                (phone_hash,))
+                (phone_entity_hash(e.seller_id, phone_hash),))
     row = cur.fetchone()
     cur.execute(
         "select a.quality_score,a.address_flags from orders o "
@@ -610,7 +620,7 @@ def fake_caller(cur, e):
     outcome = os.getenv("FAKE_CALL_OUTCOME") or random.choices(
         ["confirmed", "cancelled", "no_answer"], weights=[70, 15, 15])[0]
     cur.execute("insert into confirmation_calls (order_id,attempt,outcome,transcript) "
-                "values (%s,%s,%s,%s)",
+                "values (%s,%s,%s,%s) on conflict do nothing",
                 (e.order_id, e.attempt, outcome, "(fake call - real voice agent comes later)"))
     save_event(cur, ev.ConfirmationCompleted(
         seller_id=e.seller_id, correlation_id=e.order_id,
@@ -618,13 +628,42 @@ def fake_caller(cur, e):
     print(f"   fake call result: {outcome}")
 
 
+PROVIDERS = {"fake", "browser", "twilio", "link"}
+TWILIO_SETTINGS = ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER", "PUBLIC_BASE_URL")
+
+
+def confirmation_provider(cur, seller_id, order_id):
+    """CALL_PROVIDER in the environment overrides everything (tests, demos).
+    Otherwise the seller's setting decides: 'link' (default, the seller forwards a
+    confirmation link from their own WhatsApp), 'call' (Twilio, only when configured
+    and the customer has not opted out of calls), or 'none' (seller decides)."""
+    forced = os.getenv("CALL_PROVIDER", "").strip().lower()
+    if forced:
+        if forced not in PROVIDERS:
+            raise ValueError("CALL_PROVIDER must be fake, browser, twilio, or link")
+        return forced
+    cur.execute("select confirm_method from sellers where id=%s", (seller_id,))
+    row = cur.fetchone()
+    method = row[0] if row else "link"
+    if method == "none":
+        return None
+    if method == "call":
+        cur.execute("select c.no_calls from orders o join customers c on c.id=o.customer_id "
+                    "where o.id=%s", (order_id,))
+        opted_out = cur.fetchone()
+        if not (opted_out and opted_out[0]) and all(os.getenv(n) for n in TWILIO_SETTINGS):
+            return "twilio"
+    return "link"
+
+
 def start_confirmation(cur, e):
     """Create a session and start the selected provider without waiting for dialogue."""
-    provider = os.getenv("CALL_PROVIDER", "fake").strip().lower()
-    if provider not in {"fake", "browser", "twilio"}:
-        raise ValueError("CALL_PROVIDER must be fake, browser, or twilio")
+    provider = confirmation_provider(cur, e.seller_id, e.order_id)
+    if provider is None:
+        print("   confirmation left to the seller")
+        return
     # The unique provider/attempt marker protects external calls from worker redelivery.
-    if provider in {"browser", "twilio"}:
+    if provider in {"browser", "twilio", "link"}:
         cur.execute(
             "select id from call_sessions where order_id=%s and attempt=%s and provider=%s",
             (e.order_id, e.attempt, provider),
@@ -637,6 +676,10 @@ def start_confirmation(cur, e):
         return
     session_id = uuid4()
     token = secrets.token_urlsafe(32) if provider == "browser" else None
+    if provider == "link":
+        # Derived from the session id, so the seller app can show the link again.
+        from orders_service import link_token
+        token = link_token(session_id)
     token_hash = hashlib.sha256(token.encode()).hexdigest() if token else None
     now = datetime.now(PKT)
     state = {"context": context, "transcript": [], "turns": 0, "silence_count": 0,
@@ -649,8 +692,12 @@ def start_confirmation(cur, e):
     )
     session = {"id": session_id, "order_id": e.order_id, "attempt": e.attempt,
                "seller_id": e.seller_id, **state}
+    if provider == "link":
+        # Nothing is sent by us: the seller forwards the link from their own WhatsApp.
+        print("   confirmation link ready for the seller to send")
+        return
     # Real calls are restricted to daytime Pakistan time; fake calls are deterministic test flow.
-    if not 9 <= now.hour < 21 and provider != "fake":
+    if not 9 <= now.hour < 21 and provider in {"browser", "twilio"}:
         from call_agent import finish_call
         finish_call(cur, session, "no_answer")
         print("   confirmation call skipped outside 9am-9pm Pakistan time")
@@ -703,23 +750,69 @@ def _save_changed_address(cur, order_id, raw_address):
     # Store the replacement address only; risk scoring is intentionally not run again.
 
 
-# ---------- 7. DISPATCH  (order.status_changed) ----------
-# Create a demo delivery and dispatch eligible orders.
-def orchestrator_dispatch(cur, e):
-    if e.to_status in ("cleared", "confirmed"):
-        cur.execute("insert into deliveries (order_id,courier) values (%s,%s) "
-                "on conflict (order_id) do nothing", (e.order_id, "TCS (demo)"))
-        set_status(cur, e.seller_id, e.order_id, "dispatched")
+# ---------- 7. SHIP  (order.ship_requested) ----------
+# Orders wait in cleared/confirmed until the seller taps Ship (nothing ships by itself).
+SHIPPABLE = ("cleared", "confirmed")
+
+
+def ship_order(cur, e):
+    """Book the courier, mark the order dispatched, and meter it for billing once."""
+    cur.execute(
+        "select o.status,o.total_amount,s.name,s.courier,cu.name,a.raw_text,a.city "
+        "from orders o join sellers s on s.id=o.seller_id join customers cu on cu.id=o.customer_id "
+        "left join addresses a on a.id=o.address_id where o.id=%s and o.seller_id=%s for update of o",
+        (e.order_id, e.seller_id))
+    row = cur.fetchone()
+    if not row or row[0] not in SHIPPABLE:
+        print(f"   ! ship skipped: order is {row[0] if row else 'missing'}")
+        return
+    status, total, shop, courier_setting, customer, address, city = row
+    cur.execute("select tracking_no,mode from deliveries where order_id=%s", (e.order_id,))
+    existing = cur.fetchone()
+    if not existing:
+        from orders_service import customer_phone
+        cur.execute("select p.name,oi.qty from order_items oi join products p on p.id=oi.product_id "
+                    "where oi.order_id=%s order by p.name", (e.order_id,))
+        items = ", ".join(f"{qty} x {name}" for name, qty in cur.fetchall())
+        adapter = couriers.get(courier_setting)
+        booking = adapter.book(
+            couriers.Shipment(order_id=str(e.order_id), seller_name=shop, customer_name=customer or "",
+                              customer_phone=customer_phone(cur, e.order_id) or "",
+                              address=address or "", city=city, cod_amount=float(total),
+                              items_text=items),
+            courier_name=getattr(e, "courier_name", None), tracking_no=getattr(e, "tracking_no", None))
+        cur.execute(
+            "insert into deliveries (order_id,courier,tracking_no,mode,cod_amount,booked_at) "
+            "values (%s,%s,%s,%s,%s,now()) on conflict (order_id) do nothing",
+            (e.order_id, booking.courier, booking.tracking_no or None, booking.mode, total))
+    if set_status(cur, e.seller_id, e.order_id, "dispatched"):
+        cur.execute("insert into billing_events (seller_id,order_id) values (%s,%s) "
+                    "on conflict (order_id) do nothing", (e.seller_id, e.order_id))
+
+
+# The seller confirmed or cancelled the order themselves.
+def seller_decision(cur, e):
+    cur.execute("select seller_id from orders where id=%s", (e.order_id,))
+    row = cur.fetchone()
+    if not row or row[0] != e.seller_id:
+        return
+    target = "confirmed" if e.decision == "confirm" else "cancelled"
+    if set_status(cur, e.seller_id, e.order_id, target):
+        if target == "cancelled":
+            _restore_reserved_stock(cur, e.order_id)
+        # An open confirmation link must stop working once the seller has decided.
+        cur.execute("update call_sessions set status='completed',ended_at=now() "
+                    "where order_id=%s and status='active'", (e.order_id,))
 
 
 # ---------- 8. LEARNING LOOP  (delivery.outcome) ----------
 # Record delivery results and update phone-risk history.
 def learn_from_outcome(cur, e):
-    cur.execute("update deliveries set outcome=%s, outcome_reason=%s, updated_at=now() "
-                "where order_id=%s", (e.outcome, e.reason, e.order_id))
+    cur.execute("update deliveries set outcome=%s, outcome_reason=%s, outcome_source=%s, updated_at=now() "
+                "where order_id=%s", (e.outcome, e.reason, getattr(e, "source", None), e.order_id))
     cur.execute("select c.phone_hash from orders o join customers c on c.id=o.customer_id "
                 "where o.id=%s", (e.order_id,))
-    ph = cur.fetchone()[0]
+    ph = phone_entity_hash(e.seller_id, cur.fetchone()[0])
     refused = 1 if e.outcome == "refused" else 0
     returned = 1 if e.outcome in ("returned", "unreachable") else 0
     # Upsert lifetime phone outcomes atomically so concurrent deliveries do not lose counts.
@@ -805,7 +898,9 @@ HANDLERS = {
     "order.scored": [orchestrator_scored],
     "confirmation.requested": [start_confirmation],
     "confirmation.completed": [orchestrator_confirmed],
-    "order.status_changed": [orchestrator_dispatch],
+    "order.status_changed": [log_only],
+    "order.ship_requested": [ship_order],
+    "order.seller_decision": [seller_decision],
     "delivery.outcome": [orchestrator_delivery_outcome, learn_from_outcome],
     "entity.flagged": [log_only],
 }

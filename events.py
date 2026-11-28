@@ -131,6 +131,24 @@ class DeliveryOutcome(Envelope):
     order_id: UUID
     outcome: Literal["delivered", "refused", "returned", "unreachable"]
     reason: str | None = None
+    # Who reported it: the seller in the app, a courier API, or the demo simulator.
+    source: Literal["seller", "courier", "simulator"] | None = None
+
+
+class ShipRequested(Envelope):
+    """The seller tapped Ship: book the courier, then mark the order dispatched."""
+    type: Literal["order.ship_requested"] = "order.ship_requested"
+    order_id: UUID
+    # Filled in by the seller when they booked the courier themselves (manual mode).
+    courier_name: str | None = Field(default=None, max_length=60)
+    tracking_no: str | None = Field(default=None, max_length=60)
+
+
+class SellerDecision(Envelope):
+    """The seller confirmed or cancelled an order themselves (for example after a phone call)."""
+    type: Literal["order.seller_decision"] = "order.seller_decision"
+    order_id: UUID
+    decision: Literal["confirm", "cancel"]
 
 
 class EntityFlagged(Envelope):
@@ -145,17 +163,19 @@ Event = Annotated[
         MessageReceived, HumanHandoffRequested, HumanTakeover, HumanReply, HumanResume,
         OrderCreated, AddressNormalized, OrderScored, ConfirmationRequested,
         ConfirmationCompleted, OrderStatusChanged, DeliveryOutcome, EntityFlagged,
+        ShipRequested, SellerDecision,
     ],
     Field(discriminator="type"),
 ]
 
+# Changes to this map need tests and a note in docs/STATUS_MAP.md.
 TRANSITIONS: dict[str, set[str]] = {
     "created": {"scoring"},
     "scoring": {"cleared", "awaiting_confirmation", "needs_human"},
-    "cleared": {"dispatched"},
+    "cleared": {"dispatched", "cancelled"},
     "awaiting_confirmation": {"confirmed", "cancelled", "needs_human"},
     "needs_human": {"confirmed", "cancelled"},
-    "confirmed": {"dispatched"},
+    "confirmed": {"dispatched", "cancelled"},
     "dispatched": {"delivered", "refused", "returned"},
     "cancelled": set(), "delivered": set(), "refused": set(), "returned": set(),
 }

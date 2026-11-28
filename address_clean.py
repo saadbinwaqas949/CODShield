@@ -9,6 +9,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from config import hash_salt
+
 load_dotenv()
 _AREA_FILE = Path(__file__).parent / "data" / "areas.csv"
 _URDU_CHARS = "\u0600-\u06ff"
@@ -226,8 +228,7 @@ def clean_address(raw):
     # Hash only stable location fields; the salt prevents direct dictionary matching.
     canonical = "|".join(((house or "").casefold(), (block or "").casefold(),
                           (area or "").casefold(), (city or "").casefold()))
-    salt = os.getenv("HASH_SALT") or "codshield-salt-"
-    addr_hash = hashlib.sha256((salt + canonical).encode("utf-8")).hexdigest()
+    addr_hash = hashlib.sha256((hash_salt() + canonical).encode("utf-8")).hexdigest()
     return {"city": city, "area": area, "street": street, "house_no": house,
             "block_phase_sector": block, "landmark": landmark, "quality_score": quality,
             "flags": flags, "normalized_text": normalized_text, "addr_hash": addr_hash}
