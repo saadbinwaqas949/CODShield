@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Cookie, Depends, HTTPException, Request
 
-import db
+from deps import get_db
 
 SESSION_COOKIE = "cs_session"
 SESSION_DAYS = 60
@@ -93,20 +93,19 @@ def set_cookie(response, token: str, request: Request) -> None:
                         samesite="lax", secure=secure, path="/")
 
 
-def current_seller(cs_session: str | None = Cookie(default=None)):
-    """FastAPI dependency: the signed-in seller's id, or 401."""
-    conn = db.connect()
+def current_seller(cs_session: str | None = Cookie(default=None), conn=Depends(get_db)):
+    """FastAPI dependency: the signed-in seller's id, or 401.
+    Shares the request's database connection (FastAPI caches get_db per request)."""
+    cur = conn.cursor()
     try:
-        cur = conn.cursor()
         seller_id = seller_for_token(cur, cs_session)
         if seller_id:
             cur.execute("update sellers set last_seen_at=now() where id=%s "
                         "and (last_seen_at is null or last_seen_at < now() - interval '5 minutes')",
                         (seller_id,))
             conn.commit()
-        cur.close()
     finally:
-        conn.close()
+        cur.close()
     if not seller_id:
         raise HTTPException(status_code=401, detail="sign_in_required")
     return seller_id

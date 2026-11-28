@@ -1,16 +1,56 @@
-"""Database helpers. Everything talks to Supabase through here."""
+"""Database helpers. Everything talks to PostgreSQL (Supabase in production) through here."""
 import os
+import threading
 
 import psycopg2
+import psycopg2.extensions
 import psycopg2.extras
 from dotenv import load_dotenv
 
 load_dotenv()
 psycopg2.extras.register_uuid()  # lets us pass UUID objects directly
 
+# DB_SINGLE_CONNECTION=1 (local demo on PGlite, which serves one connection):
+# every caller borrows the same connection in turn; close() hands it back.
+_single = None
+_single_lock = threading.Lock()
+
+
+class _Lease:
+    def __init__(self, conn):
+        self._conn = conn
+        self._open = True
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    @property
+    def closed(self):
+        return not self._open
+
+    def close(self):
+        if not self._open:
+            return
+        self._open = False
+        try:
+            if self._conn.status != psycopg2.extensions.STATUS_READY:
+                self._conn.rollback()
+        finally:
+            _single_lock.release()
+
 
 # Open the configured PostgreSQL connection.
 def connect():
+    if os.getenv("DB_SINGLE_CONNECTION") == "1":
+        global _single
+        _single_lock.acquire()
+        try:
+            if _single is None or _single.closed:
+                _single = psycopg2.connect(os.environ["DATABASE_URL"])
+        except Exception:
+            _single_lock.release()
+            raise
+        return _Lease(_single)
     return psycopg2.connect(os.environ["DATABASE_URL"])
 
 

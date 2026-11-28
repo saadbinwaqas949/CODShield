@@ -1,1 +1,27 @@
-<!doctype html><meta charset=utf-8><title>CODShield</title><p>CODShield app page (being built)</p>
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6b4f">
+<title>CODShield</title>
+<link rel="stylesheet" href="/static/base.css">
+</head>
+<body>
+<header class="top"><div class="inner">
+  <div class="title" id="title">CODShield</div>
+  <button class="lang" id="lang" type="button" aria-label="Language"></button>
+</div></header>
+<main class="wrap" id="view" aria-live="polite"></main>
+<nav class="nav hidden" id="nav">
+  <a href="#/orders" data-nav="orders"><span class="ic" aria-hidden="true">📦</span><span data-t="nav_orders"></span></a>
+  <a href="#/products" data-nav="products"><span class="ic" aria-hidden="true">🏷️</span><span data-t="nav_products"></span></a>
+  <a href="#/links" data-nav="links"><span class="ic" aria-hidden="true">🔗</span><span data-t="nav_links"></span></a>
+  <a href="#/more" data-nav="more"><span class="ic" aria-hidden="true">☰</span><span data-t="nav_more"></span></a>
+</nav>
+<div id="toast" class="toast" hidden></div>
+<script src="/static/i18n.js"></script>
+<script src="/static/util.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

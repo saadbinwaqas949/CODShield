@@ -1,1 +1,91 @@
-<!doctype html><meta charset=utf-8><title>CODShield</title><p>CODShield confirm page (being built)</p>
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6b4f">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Order</title>
+<link rel="stylesheet" href="/static/base.css">
+</head>
+<body>
+<header class="top"><div class="inner">
+  <div class="title" id="title"></div>
+  <button class="lang" id="lang" type="button" aria-label="Language"></button>
+</div></header>
+<main class="wrap" id="view"><p class="muted" data-t="loading"></p></main>
+<div id="toast" class="toast" hidden></div>
+<script src="/static/i18n.js"></script>
+<script src="/static/util.js"></script>
+<script>
+(function () {
+  window.I18N.extend({
+    roman: {
+      cf_title: "Apna order pakka karein", cf_hello: "{name}, {shop} se aap ka order:", cf_cod: "Parcel milne par cash dein.",
+      cf_yes: "Haan, order pakka", cf_no: "Nahi, cancel karein", cf_addr: "Pata badalna hai", cf_new_addr: "Naya poora pata",
+      cf_send_addr: "Naya pata bhejein", cf_no_calls: "Mujhe call na ki jaye", cf_thanks_confirmed: "Shukriya! Aap ka order pakka ho gaya.",
+      cf_thanks_cancelled: "Order cancel kar diya gaya. Shukriya.", cf_thanks_changed_address: "Shukriya! Naya pata dukaan ko mil gaya.",
+      cf_closed: "Is order ka faisla ho chuka hai.", cf_missing: "Yeh link durust nahi ya purana ho gaya.",
+    },
+    ur: {
+      cf_title: "اپنا آرڈر پکا کریں", cf_hello: "{name}، {shop} سے آپ کا آرڈر:", cf_cod: "پارسل ملنے پر نقد ادائیگی کریں۔",
+      cf_yes: "ہاں، آرڈر پکا", cf_no: "نہیں، منسوخ کریں", cf_addr: "پتہ بدلنا ہے", cf_new_addr: "نیا پورا پتہ",
+      cf_send_addr: "نیا پتہ بھیجیں", cf_no_calls: "مجھے کال نہ کی جائے", cf_thanks_confirmed: "شکریہ! آپ کا آرڈر پکا ہو گیا۔",
+      cf_thanks_cancelled: "آرڈر منسوخ کر دیا گیا۔ شکریہ۔", cf_thanks_changed_address: "شکریہ! نیا پتہ دکان کو مل گیا۔",
+      cf_closed: "اس آرڈر کا فیصلہ ہو چکا ہے۔", cf_missing: "یہ لنک درست نہیں یا پرانا ہو گیا۔",
+    },
+  });
+  const { esc, api, errText, money, busy, pname } = window.U;
+  const t = (...a) => window.I18N.t(...a);
+  const $ = (s) => document.querySelector(s);
+  const token = decodeURIComponent(location.pathname.split("/")[2] || "");
+  const view = $("#view");
+  let info = null;
+  $("#lang").onclick = () => { window.I18N.toggle(); $("#lang").textContent = t("lang_switch"); draw(); };
+
+  function done(outcome) {
+    view.innerHTML = `<div class="card stack center"><div style="font-size:3rem">${outcome === "cancelled" ? "👋" : "✅"}</div>
+      <h1>${esc(t("cf_thanks_" + outcome))}</h1></div>`;
+  }
+  function draw() {
+    window.I18N.apply(window.I18N.lang);
+    $("#title").textContent = info.shop_name;
+    if (info.answer) return done(info.answer);
+    view.innerHTML = `<div class="card stack"><h1>${esc(t("cf_title"))}</h1>
+      <p>${esc(t("cf_hello", { name: info.customer_name, shop: info.shop_name }))}</p>
+      ${info.items.map((i) => `<div class="row"><span class="grow"><bdi>${esc(i.qty)} × ${esc(pname(i))}</bdi></span><span class="ltr" style="flex:0 0 auto">${esc(money(i.unit_price * i.qty))}</span></div>`).join("")}
+      <hr><div class="row"><b class="grow">${esc(t("total"))}</b><b class="ltr" style="flex:0 0 auto">${esc(money(info.total))}</b></div>
+      <p class="small">${esc(t("cf_cod"))}</p>
+      <dl class="kv"><dt>${esc(t("address"))}</dt><dd>${esc(info.address)}</dd></dl>
+      ${info.state === "open" ? `
+        <button class="btn" data-a="confirm">${esc(t("cf_yes"))}</button>
+        <button class="btn secondary" id="ca">${esc(t("cf_addr"))}</button>
+        <div id="addr" class="hidden"><label for="na">${esc(t("cf_new_addr"))}</label><textarea id="na" style="min-height:90px" maxlength="400"></textarea>
+          <button class="btn" data-a="change_address" style="margin-top:10px">${esc(t("cf_send_addr"))}</button></div>
+        <button class="btn danger" data-a="cancel">${esc(t("cf_no"))}</button>
+        <label class="row tight" style="font-weight:500"><input type="checkbox" id="nc" style="width:22px;min-height:22px;flex:0 0 22px"> <span class="grow">${esc(t("cf_no_calls"))}</span></label>
+        <p class="notice bad hidden" id="err"></p>` : `<p class="notice">${esc(t("cf_closed"))}</p>`}</div>`;
+    if ($("#ca")) $("#ca").onclick = () => $("#addr").classList.toggle("hidden");
+    view.querySelectorAll("[data-a]").forEach((b) => (b.onclick = (e) => busy(e.currentTarget, async () => {
+      const body = { answer: b.dataset.a, no_calls: $("#nc").checked };
+      if (b.dataset.a === "change_address") body.new_address = $("#na").value.trim();
+      try { const r = await api(`/api/confirm/${encodeURIComponent(token)}`, { body }); info.answer = r.answer; draw(); }
+      catch (err) { const el = $("#err"); el.textContent = errText(err); el.classList.remove("hidden"); }
+    })));
+  }
+  (async function () {
+    try {
+      info = await api(`/api/confirm/${encodeURIComponent(token)}`);
+      window.I18N.init(info.language);
+      $("#lang").textContent = t("lang_switch");
+      draw();
+    } catch (e) {
+      window.I18N.init("roman");
+      view.innerHTML = `<div class="card center">${esc(e.status === 404 ? t("cf_missing") : errText(e))}</div>`;
+    }
+  })();
+})();
+</script>
+</body>
+</html>

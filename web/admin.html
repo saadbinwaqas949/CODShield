@@ -1,1 +1,76 @@
-<!doctype html><meta charset=utf-8><title>CODShield</title><p>CODShield admin page (being built)</p>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CODShield admin</title>
+<link rel="stylesheet" href="/static/base.css">
+<style>
+  .wrap { max-width: 1200px; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; background: #fff; }
+  th, td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--bg); }
+  .scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--line); border-radius: var(--r); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin: 12px 0; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>CODShield admin</h1>
+  <form id="login" class="card row" style="max-width:520px">
+    <input id="tok" type="password" placeholder="ADMIN_ACCESS_TOKEN" autocomplete="off" class="grow">
+    <button class="btn small">Open</button>
+  </form>
+  <div id="out"></div>
+</main>
+<script src="/static/i18n.js"></script>
+<script src="/static/util.js"></script>
+<script>
+  const { esc, api, money } = window.U;
+  const out = document.getElementById("out");
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "—");
+  async function load() {
+    const token = sessionStorage.getItem("cs_admin");
+    if (!token) return;
+    try {
+      const d = await api("/api/admin/overview", { headers: { "X-Admin-Token": token } });
+      document.getElementById("login").classList.add("hidden");
+      const T = d.totals;
+      const kpi = (label, value) => `<div class="card stat"><b>${esc(value)}</b><span class="small muted">${esc(label)}</span></div>`;
+      out.innerHTML = `<div class="kpis">
+          ${kpi("Sellers", T.sellers)}${kpi("Active 7 days", T.active_7d)}${kpi("Reached first order", T.with_first_order)}
+          ${kpi("Orders", T.orders)}${kpi("Shipped this month", T.shipped_this_month)}${kpi("Billable this month", money(T.bill_this_month_rs))}
+          ${kpi("Links sent", T.links_sent)}${kpi("Link open rate", pct(T.links_opened, T.links_sent))}
+          ${kpi("AI cost (USD)", d.ai_cost_configured ? T.ai_cost_usd : "set rates")}${kpi("Events queued", T.events_queued)}
+        </div>
+        <div class="scroll"><table><thead><tr>
+          <th>Shop</th><th>Signed up</th><th>Min to 1st order</th><th>Last seen</th><th>Products</th><th>Orders</th>
+          <th>Shipped (month)</th><th>Bill (month)</th><th>Delivered</th><th>Returned</th><th>Return rate</th>
+          <th>Links sent</th><th>Opened</th><th>Answered</th><th>AI $</th><th>AI $/shipped</th><th>Confirm</th><th>Courier</th>
+        </tr></thead><tbody>${d.sellers.map((s) => `<tr>
+          <td><a href="/s/${esc(s.slug)}" target="_blank" rel="noopener">${esc(s.shop)}</a></td>
+          <td>${esc(s.created_at.slice(0, 10))}</td><td>${esc(s.minutes_to_first_order ?? "—")}</td>
+          <td>${esc(s.last_seen_at ? s.last_seen_at.slice(0, 16).replace("T", " ") : "—")}</td>
+          <td>${s.products}</td><td>${s.orders}</td><td>${s.shipped_this_month}</td><td>${esc(money(s.bill_this_month_rs))}</td>
+          <td>${s.delivered}</td><td>${s.returned}</td><td>${pct(s.returned, s.delivered + s.returned)}</td>
+          <td>${s.links_sent}</td><td>${s.links_opened}</td><td>${s.confirmations_answered}</td>
+          <td>${esc(s.ai_cost_usd ?? "—")}</td><td>${esc(s.ai_cost_usd_per_shipped ?? "—")}</td>
+          <td>${esc(s.confirm_method)}</td><td>${esc(s.courier)}</td></tr>`).join("")}</tbody></table></div>
+        <h2 style="margin-top:20px">Failed events</h2>
+        ${d.failed_events.length ? `<div class="scroll"><table><tr><th>When</th><th>Type</th><th>Error class</th></tr>${d.failed_events.map((f) =>
+          `<tr><td>${esc(f.at.slice(0, 16).replace("T", " "))}</td><td>${esc(f.type)}</td><td>${esc(f.error)}</td></tr>`).join("")}</table></div>` : `<p class="muted">None.</p>`}
+        <p class="small muted" style="margin-top:12px">No customer names, phones or addresses are shown here.</p>`;
+    } catch (e) {
+      sessionStorage.removeItem("cs_admin");
+      document.getElementById("login").classList.remove("hidden");
+      out.innerHTML = `<p class="notice bad">${esc(e.status === 401 ? "Wrong token." : e.status === 503 ? "ADMIN_ACCESS_TOKEN is not set on the server." : "Could not load.")}</p>`;
+    }
+  }
+  document.getElementById("login").onsubmit = (e) => { e.preventDefault(); sessionStorage.setItem("cs_admin", document.getElementById("tok").value); load(); };
+  window.I18N.init("roman");
+  document.documentElement.dir = "ltr"; document.documentElement.lang = "en";
+  load();
+</script>
+</body>
+</html>

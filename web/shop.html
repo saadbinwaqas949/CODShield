@@ -1,1 +1,31 @@
-<!doctype html><meta charset=utf-8><title>CODShield</title><p>CODShield shop page (being built)</p>
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6b4f">
+<title>Order</title>
+<link rel="stylesheet" href="/static/base.css">
+<style>
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .grid > .card { margin-top: 0; }
+  .p { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+  .p img, .p .ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--line); }
+  .p .nm { font-weight: 700; line-height: 1.35; } html[lang="ur"] .p .nm { line-height: 1.9; }
+  .bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; background: #fff; border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .bar .inner { max-width: 640px; margin: 0 auto; }
+</style>
+</head>
+<body>
+<header class="top"><div class="inner">
+  <div class="title" id="title"></div>
+  <button class="lang" id="lang" type="button" aria-label="Language"></button>
+</div></header>
+<main class="wrap" id="view"><p class="muted" data-t="loading"></p></main>
+<div class="bar hidden" id="bar"><div class="inner"><button class="btn" id="next"></button></div></div>
+<div id="toast" class="toast" hidden></div>
+<script src="/static/i18n.js"></script>
+<script src="/static/util.js"></script>
+<script src="/static/shop.js"></script>
+</body>
+</html>

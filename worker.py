@@ -131,13 +131,20 @@ def handle_now(cur, event):
 # Keep polling through temporary database outages until the process is stopped.
 def main(stop=None):
     """Run until Ctrl+C, or until `stop` (a threading.Event) is set."""
+    import os
+    single = os.getenv("DB_SINGLE_CONNECTION") == "1"
     conn = None
     try:
         while not (stop and stop.is_set()):
             try:
                 if conn is None or conn.closed:
                     conn = connect()
-                if not process_one(conn):
+                busy = process_one(conn)
+                if single:
+                    # Hand the only connection back so web requests can use it.
+                    conn.close()
+                    conn = None
+                if not busy:
                     time.sleep(1)
             except KeyboardInterrupt:
                 break

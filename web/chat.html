@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CODShield Demo Chat</title>
+  <title>Chat</title>
   <style>
     :root { color-scheme: light; font: 16px/1.45 system-ui, sans-serif; color: #18212b; background: #eef2f4; }
     * { box-sizing: border-box; }
@@ -33,24 +33,30 @@
 </head>
 <body>
   <main>
-    <header><h1>CODShield Shop</h1><span class="demo">DEMO</span></header>
+    <header><h1 id="shop-title">&nbsp;</h1><a class="demo" id="shop-link" href="#" style="color:#fff;text-decoration:none">Shop / دکان</a></header>
     <form id="start">
-      <label>Phone number <input id="phone" name="phone" required autocomplete="tel" maxlength="64" placeholder="03001234567"></label>
-      <label>Name (optional) <input id="name" name="name" autocomplete="name" maxlength="200"></label>
-      <button type="submit">Start chat</button>
+      <label>Mobile number / موبائل نمبر <input id="phone" name="phone" required autocomplete="tel" maxlength="64" placeholder="03001234567"></label>
+      <label>Naam / نام (optional) <input id="name" name="name" autocomplete="name" maxlength="200"></label>
+      <button type="submit">Chat shuru karein / چیٹ شروع کریں</button>
       <div id="start-error" class="bubble notice" role="status"></div>
     </form>
     <section id="messages" aria-live="polite" aria-label="Chat messages" style="display:none"></section>
-    <div id="typing" aria-live="polite">Shop is typing...</div>
+    <div id="typing" aria-live="polite">…</div>
     <div id="support-status" aria-live="polite"></div>
     <form id="send">
-      <input id="text" name="text" required maxlength="500" autocomplete="off" aria-label="Message" placeholder="Type a message">
-      <button id="send-button" type="submit">Send</button>
+      <input id="text" name="text" required maxlength="500" autocomplete="off" aria-label="Message" placeholder="Likhein… / لکھیں…" dir="auto">
+      <button id="send-button" type="submit">Bhejein</button>
     </form>
     <aside id="debug" aria-live="polite"></aside>
   </main>
   <script>
     const params = new URLSearchParams(location.search);
+    // Each shop has its own chat link: /s/<shop>/chat
+    const shopSlug = decodeURIComponent(location.pathname.split("/")[2] || "");
+    document.querySelector("#shop-link").href = "/s/" + encodeURIComponent(shopSlug);
+    fetch("/api/shop/" + encodeURIComponent(shopSlug)).then((r) => r.ok ? r.json() : null).then((shop) => {
+      if (shop) { document.querySelector("#shop-title").textContent = shop.shop_name; document.title = shop.shop_name; }
+    });
     const debugEnabled = params.get("debug") === "1";
     const startForm = document.querySelector("#start");
     const sendForm = document.querySelector("#send");
@@ -60,7 +66,8 @@
     const debugPanel = document.querySelector("#debug");
     const startError = document.querySelector("#start-error");
     const sendButton = document.querySelector("#send-button");
-    let conversationId = sessionStorage.getItem("codshieldConversation");
+    const storageKey = "codshieldConversation:" + shopSlug;
+    let conversationId = sessionStorage.getItem(storageKey);
     let afterId = null;
     let pending = false;
     let polling = false;
@@ -105,12 +112,12 @@
         const response = await fetch("/api/chat/start", {
           method: "POST", headers: {"Content-Type": "application/json"},
           body: JSON.stringify({phone: document.querySelector("#phone").value,
-            name: document.querySelector("#name").value || null})
+            name: document.querySelector("#name").value || null, shop: shopSlug})
         });
         if (!response.ok) throw new Error(await apiError(response));
         const body = await response.json();
         conversationId = body.conversation_id;
-        sessionStorage.setItem("codshieldConversation", conversationId);
+        sessionStorage.setItem(storageKey, conversationId);
         showChat();
       } catch (error) { startError.textContent = error.message; }
       finally { button.disabled = false; }
@@ -132,7 +139,8 @@
           // Display only secure remote images or filenames from the app's upload route.
           for (const url of (message.media_urls || [])) {
             if (typeof url !== "string" ||
-                (!url.startsWith("https://") && !/^\/product-images\/[a-f0-9]{32}\.(?:jpg|png|webp)$/.test(url))) continue;
+                (!url.startsWith("https://") && !/^\/img\/[a-f0-9]{32}$/.test(url) &&
+                 !/^\/product-images\/[a-f0-9]{32}\.(?:jpg|png|webp)$/.test(url))) continue;
             const image = document.createElement("img");
             image.src = url;
             image.alt = "Product photo";
@@ -152,8 +160,8 @@
         // Keep customers informed while staff review a handoff or actively reply.
         supportStatus.style.display = data.handoff_mode === "pending" || data.handoff_mode === "human" ? "block" : "none";
         supportStatus.textContent = data.handoff_mode === "pending"
-          ? "Your question is in the shop's staff inbox. I can still help with other product questions."
-          : data.handoff_mode === "human" ? "A shop employee is handling this chat." : "";
+          ? "Aap ka sawal dukaan ko bhej diya gaya hai. / آپ کا سوال دکان کو بھیج دیا گیا ہے۔"
+          : data.handoff_mode === "human" ? "Dukaan wale khud jawab de rahe hain. / دکان والے خود جواب دے رہے ہیں۔" : "";
         if (debugEnabled) debugPanel.textContent = data.order
           ? JSON.stringify(data.order, null, 2) : "No order yet";
       } catch (error) {
@@ -181,7 +189,7 @@
           pending = false;
           typing.style.display = "none";
           sendButton.disabled = false;
-          addNotice("The reply is delayed. Keep this chat open; if needed, send a follow-up instead of repeating the same message.");
+          addNotice("Jawab mein dair ho rahi hai. Chat khuli rakhein. / جواب میں دیر ہو رہی ہے۔ چیٹ کھلی رکھیں۔");
         }, 60000);
         pollMessages();
       } catch (error) {

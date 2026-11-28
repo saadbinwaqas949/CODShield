@@ -230,6 +230,55 @@ def match_product(products, name):
     return best if best_score >= 0.5 else None
 
 
+# Sound skeletons let "khussa" (Roman Urdu) match "کھسہ" (Urdu script) without AI:
+# keep consonants, drop vowels and doubled letters, map both scripts to the same letters.
+_UR2LAT = {"ب": "b", "پ": "p", "ت": "t", "ٹ": "t", "ث": "s", "ج": "j", "چ": "ch", "ح": "h", "خ": "kh",
+           "د": "d", "ڈ": "d", "ذ": "z", "ر": "r", "ڑ": "r", "ز": "z", "ژ": "zh", "س": "s", "ش": "sh",
+           "ص": "s", "ض": "z", "ط": "t", "ظ": "z", "غ": "gh", "ف": "f", "ق": "k", "ک": "k", "ك": "k",
+           "گ": "g", "ل": "l", "م": "m", "ن": "n", "ں": "n", "ہ": "h", "ھ": "h", "ه": "h"}
+_TOKEN = re.compile(r"[A-Za-z\u0600-\u06ff]+")
+
+
+def _skeleton(word):
+    w = (word or "").casefold()
+    if URDU.search(w):
+        letters = []
+        for i, ch in enumerate(w):
+            if ch in "ہه" and i == len(w) - 1:
+                continue  # a final he is a vowel sound
+            letters.append(_UR2LAT.get(ch, ""))
+        out = "".join(letters)
+    else:
+        w = re.sub(r"ph", "f", w)
+        w = re.sub(r"c(?=[eiy])", "s", w).replace("c", "k").replace("q", "k").replace("x", "ks").replace("v", "w")
+        out = re.sub(r"[^a-z]|[aeiouwy]", "", w)
+    return re.sub(r"(.)\1+", r"\1", out)
+
+
+def _sound_matches(body, products, skip):
+    """Products named in the chat in the other script. Returns [(product, start, end)]."""
+    tokens = [(m.start(), m.end(), _skeleton(m.group(0))) for m in _TOKEN.finditer(body)]
+    found = {}
+    for p in products:
+        if str(p["id"]) in skip:
+            continue
+        best = None
+        for alias in (p.get("name"), p.get("name_ur")):
+            words = [sk for sk in (_skeleton(w) for w in _TOKEN.findall(alias or "")) if sk]
+            if not words:
+                continue
+            for i in range(len(tokens)):
+                n = 0
+                while n < len(words) and i + n < len(tokens) and tokens[i + n][2] == words[n]:
+                    n += 1
+                size = sum(len(w) for w in words[:n])
+                if n and size >= 3 and (best is None or size > best[0]):
+                    best = (size, tokens[i][0], tokens[i + n - 1][1])
+        if best:
+            found[str(p["id"])] = (p, best[1], best[2])
+    return list(found.values())
+
+
 def _qty_near(text, start, end):
     before = text[max(0, start - 20):start]
     after = text[end:end + 12]
@@ -253,6 +302,8 @@ def _rule_chat_draft(text, products):
                 i = folded.index(alias.casefold())
                 items.append({"product_id": str(p["id"]), "qty": _qty_near(body, i, i + len(alias))})
                 break
+    for p, start, end in _sound_matches(body, products, {i["product_id"] for i in items}):
+        items.append({"product_id": str(p["id"]), "qty": _qty_near(body, start, end)})
     # Questions ("naam aur address?") are the shop asking, not the customer answering.
     answers = [l for l in body.splitlines() if l.strip() and not l.strip().endswith(("?", "؟"))]
     name = ""

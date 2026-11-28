@@ -1,1 +1,124 @@
-<!doctype html><meta charset=utf-8><title>CODShield</title><p>CODShield landing page (being built)</p>
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6b4f">
+<meta name="description" content="CODShield: order desk for Facebook, Instagram and WhatsApp sellers in Pakistan. Shop link, chat paste, risk check, WhatsApp confirmation, one-tap ship.">
+<title>CODShield — COD orders ek screen par</title>
+<link rel="stylesheet" href="/static/base.css">
+<style>
+  .hero { padding: 28px 0 8px; } .hero h1 { font-size: 1.9rem; }
+  html[lang="ur"] .hero h1 { font-size: 1.7rem; }
+  .price-table td { padding: 8px 4px; border-bottom: 1px solid var(--line); } .price-table { width: 100%; border-collapse: collapse; }
+  .price-table td:last-child { text-align: end; font-weight: 700; }
+  .big { font-size: 2rem; font-weight: 800; }
+</style>
+</head>
+<body>
+<header class="top"><div class="inner">
+  <div class="title">CODShield</div>
+  <a class="btn small secondary" href="/app#/login" data-t="ln_login"></a>
+  <button class="lang" id="lang" type="button" aria-label="Language"></button>
+</div></header>
+<main class="wrap" style="padding-bottom:40px">
+  <section class="hero stack">
+    <h1 data-t="ln_h1"></h1>
+    <p class="muted" data-t="ln_sub"></p>
+    <a class="btn" href="/app#/signup" data-t="ln_cta"></a>
+    <p class="small muted center" data-t="ln_cta_note"></p>
+  </section>
+
+  <section class="card">
+    <h2 data-t="ln_how"></h2>
+    <ol class="steps">
+      <li data-t="ln_s1"></li><li data-t="ln_s2"></li><li data-t="ln_s3"></li><li data-t="ln_s4"></li>
+    </ol>
+  </section>
+
+  <section class="card" id="pricing">
+    <h2 data-t="ln_price_h"></h2>
+    <p><span class="big">Rs 0</span> <span class="muted" data-t="ln_price_free"></span></p>
+    <p><span class="big">Rs 15</span> <span class="muted" data-t="ln_price_per"></span></p>
+    <p data-t="ln_price_cap"></p>
+    <table class="price-table">
+      <tr><td data-t="ln_ex_100"></td><td class="ltr">Rs 1,050</td></tr>
+      <tr><td data-t="ln_ex_300"></td><td class="ltr">Rs 4,050</td></tr>
+      <tr><td data-t="ln_ex_500"></td><td class="ltr">Rs 5,000</td></tr>
+    </table>
+    <p class="small muted" style="margin-top:10px" data-t="ln_price_note"></p>
+  </section>
+
+  <section class="card">
+    <h2 data-t="ln_honest_h"></h2>
+    <ul class="reasons" style="color:var(--ink);font-size:1rem">
+      <li data-t="ln_h1x"></li><li data-t="ln_h2x"></li><li data-t="ln_h3x"></li><li data-t="ln_h4x"></li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2 data-t="ln_privacy_h"></h2>
+    <ul class="reasons" style="color:var(--ink);font-size:1rem">
+      <li data-t="ln_p1"></li><li data-t="ln_p2"></li><li data-t="ln_p3"></li>
+    </ul>
+  </section>
+
+  <div class="btns" style="margin-top:16px"><a class="btn" href="/app#/signup" data-t="ln_cta"></a></div>
+</main>
+<script src="/static/i18n.js"></script>
+<script>
+  window.I18N.extend({
+    roman: {
+      ln_login: "Login", ln_h1: "COD orders ka poora kaam, ek screen par",
+      ln_sub: "Facebook, Instagram aur WhatsApp par bechne walon ke liye. Customer aap ke link se order kare ya aap chat paste karein. Har order ka pata aur khatra check hota hai, khatre wale orders ki WhatsApp par tasdeeq, phir ek tap mein ship.",
+      ln_cta: "Muft shuru karein", ln_cta_note: "Sirf mobile number aur PIN. Card nahi chahiye.",
+      ln_how: "Kaise kaam karta hai",
+      ln_s1: "Apna maal add karein: likh kar, sheet se, ya price list ki photo se.",
+      ln_s2: "Apna shop link Instagram bio, Facebook page ya WhatsApp status par lagayein. Ya customer ki chat paste karein.",
+      ln_s3: "Har order ka pata aur wapsi ka khatra check hota hai. Khatre wale order par apne WhatsApp se tasdeeq ka link bhejein.",
+      ln_s4: "Tayyar orders apne courier se book karein aur Ship dabayein. Pohanchne ya wapas aane par batayein — aap ki asal wapsi ki sharah dikhti rahegi.",
+      ln_price_h: "Seedhi qeemat", ln_price_free: "har mahine pehle 30 bheje gaye orders",
+      ln_price_per: "us ke baad fi bheja gaya order", ln_price_cap: "Ek mahine mein Rs 5,000 se zyada kabhi nahi. Koi setup fee, card ya contract nahi.",
+      ln_ex_100: "Mahine mein 100 bheje gaye orders", ln_ex_300: "Mahine mein 300 bheje gaye orders", ln_ex_500: "Mahine mein 500 ya zyada",
+      ln_price_note: "Sirf woh order ginay jate hain jo aap Ship karte hain. Cancel orders muft. Abhi koi payment nahi li ja rahi; shuru hone se pehle bataya jayega.",
+      ln_honest_h: "Hum kya nahi karte",
+      ln_h1x: "Hum abhi courier khud book nahi karte. Aap apne courier se book karein aur tracking number daal dein.",
+      ln_h2x: "Hum aap ke customers ko khud message ya call nahi karte. Tasdeeq ka link aap apne WhatsApp se bhejte hain.",
+      ln_h3x: "Hum bachat ke jhootay daawe nahi karte. Natije sirf aap ke apne orders ke data se dikhaye jate hain.",
+      ln_h4x: "Khatre ka score asaan qaidon par hai (pata, pehla order, pichhle orders). Yeh faisla nahi, sirf mashwara hai — faisla aap ka.",
+      ln_privacy_h: "Aap ka data",
+      ln_p1: "Customer ke phone number encrypt kar ke rakhe jate hain.",
+      ln_p2: "Ek dukaan ka data doosri dukaan ko nahi dikhaya jata.",
+      ln_p3: "Hum aap ka ya aap ke customers ka data nahi bechte.",
+    },
+    ur: {
+      ln_login: "لاگ اِن", ln_h1: "کیش آن ڈیلیوری آرڈرز کا پورا کام، ایک اسکرین پر",
+      ln_sub: "فیس بک، انسٹاگرام اور واٹس ایپ پر بیچنے والوں کے لیے۔ کسٹمر آپ کے لنک سے آرڈر کرے یا آپ چیٹ پیسٹ کریں۔ ہر آرڈر کا پتہ اور خطرہ جانچا جاتا ہے، خطرے والے آرڈرز کی واٹس ایپ پر تصدیق، پھر ایک ٹیپ میں روانگی۔",
+      ln_cta: "مفت شروع کریں", ln_cta_note: "صرف موبائل نمبر اور پن۔ کارڈ نہیں چاہیے۔",
+      ln_how: "کیسے کام کرتا ہے",
+      ln_s1: "اپنا مال شامل کریں: لکھ کر، شیٹ سے، یا ریٹ لسٹ کی تصویر سے۔",
+      ln_s2: "اپنا شاپ لنک انسٹاگرام بائیو، فیس بک پیج یا واٹس ایپ اسٹیٹس پر لگائیں۔ یا کسٹمر کی چیٹ پیسٹ کریں۔",
+      ln_s3: "ہر آرڈر کا پتہ اور واپسی کا خطرہ جانچا جاتا ہے۔ خطرے والے آرڈر پر اپنے واٹس ایپ سے تصدیقی لنک بھیجیں۔",
+      ln_s4: "تیار آرڈر اپنے کورئیر سے بُک کریں اور بھیج دیں دبائیں۔ پہنچنے یا واپس آنے پر بتائیں — آپ کی اصل واپسی کی شرح دکھتی رہے گی۔",
+      ln_price_h: "سیدھی قیمت", ln_price_free: "ہر مہینے پہلے 30 بھیجے گئے آرڈر",
+      ln_price_per: "اس کے بعد فی بھیجا گیا آرڈر", ln_price_cap: "ایک مہینے میں 5,000 روپے سے زیادہ کبھی نہیں۔ نہ سیٹ اپ فیس، نہ کارڈ، نہ کنٹریکٹ۔",
+      ln_ex_100: "مہینے میں 100 بھیجے گئے آرڈر", ln_ex_300: "مہینے میں 300 بھیجے گئے آرڈر", ln_ex_500: "مہینے میں 500 یا زیادہ",
+      ln_price_note: "صرف وہ آرڈر گنے جاتے ہیں جو آپ بھیجتے ہیں۔ منسوخ آرڈر مفت۔ ابھی کوئی ادائیگی نہیں لی جا رہی؛ شروع ہونے سے پہلے بتایا جائے گا۔",
+      ln_honest_h: "ہم کیا نہیں کرتے",
+      ln_h1x: "ہم ابھی کورئیر خود بُک نہیں کرتے۔ آپ اپنے کورئیر سے بُک کریں اور ٹریکنگ نمبر ڈال دیں۔",
+      ln_h2x: "ہم آپ کے کسٹمرز کو خود میسج یا کال نہیں کرتے۔ تصدیقی لنک آپ اپنے واٹس ایپ سے بھیجتے ہیں۔",
+      ln_h3x: "ہم بچت کے جھوٹے دعوے نہیں کرتے۔ نتائج صرف آپ کے اپنے آرڈرز کے ڈیٹا سے دکھائے جاتے ہیں۔",
+      ln_h4x: "خطرے کا اسکور سادہ اصولوں پر ہے (پتہ، پہلا آرڈر، پچھلے آرڈر)۔ یہ فیصلہ نہیں، صرف مشورہ ہے — فیصلہ آپ کا۔",
+      ln_privacy_h: "آپ کا ڈیٹا",
+      ln_p1: "کسٹمر کے فون نمبر انکرپٹ کر کے رکھے جاتے ہیں۔",
+      ln_p2: "ایک دکان کا ڈیٹا دوسری دکان کو نہیں دکھایا جاتا۔",
+      ln_p3: "ہم آپ کا یا آپ کے کسٹمرز کا ڈیٹا نہیں بیچتے۔",
+    },
+  });
+  window.I18N.init("roman");
+  const btn = document.getElementById("lang");
+  btn.textContent = window.I18N.t("lang_switch");
+  btn.onclick = () => { window.I18N.toggle(); btn.textContent = window.I18N.t("lang_switch"); };
+</script>
+</body>
+</html>
