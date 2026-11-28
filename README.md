@@ -54,7 +54,7 @@ The sales agent uses Gemini through `llm.py`. Gemini is the model provider for t
 
 ## Getting started
 
-You'll need Python 3.10+, a PostgreSQL 15+ database, and a Gemini API key. `db/schema.sql` is a best-effort reconstruction from the application queries and migrations; it is not the recovered original schema. Review its column types and constraints against your intended database before applying it. Then apply the incremental migrations with the documented runner.
+You'll need Python 3.10+, a PostgreSQL 15+ database, and a Gemini API key. The database needs the pgvector extension (included in Supabase). `db/schema.sql` holds the base tables, read from the live database on 2026-11-25; the migrations add the rest.
 
 **1. Install**
 
@@ -88,7 +88,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 
 **3. Set up the database**
 
-Review `db/schema.sql` before using it to initialize an empty database. It was reconstructed from current code because the original base schema could not be recovered. After applying the reviewed base schema, apply incremental changes with:
+Skip `db/schema.sql` if your database already has the tables. For an empty database, run the whole file once (for example in the Supabase SQL editor). Then apply the migrations:
 
 ```powershell
 python migrate.py
@@ -137,7 +137,7 @@ python smoke_test.py          # runs two full orders through the real database (
 python -m unittest
 ```
 
-The test suite is intended to run offline and mocks database-facing services, the model, and Twilio. It does not verify a live Supabase connection or live Twilio credentials. `scripts/eval_sales.py` is an optional check that sends scripted conversations to Gemini and may use API credits. Most tests use `unittest`; `tests/test_sales_agent.py` contains pytest-style function tests, but pytest is not listed in `requirements.txt`, and `python -m unittest` does not run those function tests.
+The test suite is intended to run offline and mocks database-facing services, the model, and Twilio. It does not verify a live Supabase connection or live Twilio credentials. `scripts/eval_sales.py` is an optional check that sends scripted conversations to Gemini and may use API credits. All tests use `unittest`, so no extra test package is needed.
 
 ## Security notes
 
@@ -162,7 +162,7 @@ WhatsApp, real courier tracking, a fraud graph that links phones and addresses a
 |---|---|
 | `worker.py` | Reads events and runs the right handlers |
 | `handlers.py` | `sales_agent()` plus the orchestrator, address cleaner, risk engine, calls, dispatch, and learning handlers |
-| `db/schema.sql` | Reconstructed core schema; review before applying |
+| `db/schema.sql` | Base tables for an empty database |
 | `events.py` | Event types and allowed order status changes |
 | `web_gateway.py`, `web/` | Web server, chat page, staff page, call page |
 | `gateway.py`, `phone_crypto.py` | Receiving messages, phone hashing and encryption |
