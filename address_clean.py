@@ -25,6 +25,37 @@ _CITY_ALIASES["Lahore"] += ("\u0644\u0627\u06c1\u0648\u0631",)
 _CITY_ALIASES["Karachi"] += ("\u06a9\u0631\u0627\u0686\u06cc",)
 _CITY_ALIASES["Islamabad"] += ("\u0627\u0633\u0644\u0627\u0645 \u0622\u0628\u0627\u062f",)
 _CITY_ALIASES["Rawalpindi"] += ("\u0631\u0627\u0648\u0644\u067e\u0646\u0688\u06cc",)
+# Other cities and large towns, so an order from Multan is not flagged "missing city".
+# (Areas inside these cities are not in data/areas.csv yet.)
+_MORE_CITIES = {
+    "Faisalabad": ("faisalabad", "fsd", "lyallpur", "فیصل آباد"), "Multan": ("multan", "ملتان"),
+    "Gujranwala": ("gujranwala", "گوجرانوالہ"), "Hyderabad": ("hyderabad", "hyd", "حیدرآباد", "حیدر آباد"),
+    "Peshawar": ("peshawar", "pesh", "پشاور"), "Quetta": ("quetta", "کوئٹہ"), "Sialkot": ("sialkot", "سیالکوٹ"),
+    "Bahawalpur": ("bahawalpur", "بہاولپور"), "Sargodha": ("sargodha", "سرگودھا"), "Sukkur": ("sukkur", "سکھر"),
+    "Larkana": ("larkana", "لاڑکانہ"), "Sheikhupura": ("sheikhupura", "شیخوپورہ"),
+    "Rahim Yar Khan": ("rahim yar khan", "rykhan", "رحیم یار خان"), "Jhang": ("jhang", "جھنگ"),
+    "Dera Ghazi Khan": ("dera ghazi khan", "dg khan", "ڈیرہ غازی خان"), "Gujrat": ("gujrat", "گجرات"),
+    "Sahiwal": ("sahiwal", "ساہیوال"), "Wah Cantt": ("wah cantt", "wah cantonment", "واہ کینٹ"),
+    "Mardan": ("mardan", "مردان"), "Kasur": ("kasur", "قصور"), "Okara": ("okara", "اوکاڑہ"),
+    "Mingora": ("mingora", "مینگورہ"), "Swat": ("swat", "سوات"), "Nawabshah": ("nawabshah", "shaheed benazirabad", "نوابشاہ"),
+    "Chiniot": ("chiniot", "چنیوٹ"), "Hafizabad": ("hafizabad", "حافظ آباد"), "Sadiqabad": ("sadiqabad", "صادق آباد"),
+    "Mirpur Khas": ("mirpur khas", "mirpurkhas", "میرپور خاص"), "Burewala": ("burewala", "بورے والا"),
+    "Kohat": ("kohat", "کوہاٹ"), "Khanewal": ("khanewal", "خانیوال"),
+    "Dera Ismail Khan": ("dera ismail khan", "di khan", "ڈیرہ اسماعیل خان"), "Abbottabad": ("abbottabad", "abbotabad", "ایبٹ آباد"),
+    "Muzaffargarh": ("muzaffargarh", "مظفرگڑھ"), "Jhelum": ("jhelum", "جہلم"),
+    "Mandi Bahauddin": ("mandi bahauddin", "mandi bahaudin", "منڈی بہاؤالدین"), "Vehari": ("vehari", "وہاڑی"),
+    "Mirpur": ("mirpur", "میرپور"), "Muzaffarabad": ("muzaffarabad", "مظفرآباد"), "Gilgit": ("gilgit", "گلگت"),
+    "Attock": ("attock", "اٹک"), "Taxila": ("taxila", "ٹیکسلا"), "Chakwal": ("chakwal", "چکوال"),
+    "Mianwali": ("mianwali", "میانوالی"), "Narowal": ("narowal", "نارووال"), "Pakpattan": ("pakpattan", "پاکپتن"),
+    "Bahawalnagar": ("bahawalnagar", "بہاولنگر"), "Lodhran": ("lodhran", "لودھراں"),
+    "Toba Tek Singh": ("toba tek singh", "ٹوبہ ٹیک سنگھ"), "Nowshera": ("nowshera", "نوشہرہ"),
+    "Charsadda": ("charsadda", "چارسدہ"), "Turbat": ("turbat", "تربت"), "Gwadar": ("gwadar", "گوادر"),
+    "Jacobabad": ("jacobabad", "جیکب آباد"), "Shikarpur": ("shikarpur", "شکارپور"), "Khuzdar": ("khuzdar", "خضدار"),
+    "Thatta": ("thatta", "ٹھٹھہ"), "Kotli": ("kotli", "کوٹلی"), "Kamoke": ("kamoke", "کاموکی"),
+    "Daska": ("daska", "ڈسکہ"), "Wazirabad": ("wazirabad", "وزیرآباد"), "Mansehra": ("mansehra", "مانسہرہ"),
+}
+for _city, _aliases in _MORE_CITIES.items():
+    _CITY_ALIASES.setdefault(_city, _aliases)
 _LANDMARK_WORDS = (
     "chowk", "masjid", "mall", "school", "hospital", "market", "mosque",
     "samne", "qareeb", "near", "opposite", "landmark", "چوک", "مسجد", "قریب", "سامنے", "اسپتال",
@@ -61,10 +92,10 @@ def _contains(text, phrase):
 
 # Find a recognized city in the supplied address text.
 def _find_city(text):
-    for city, aliases in _CITY_ALIASES.items():
-        if any(_contains(text, _fold(alias)) for alias in aliases):
-            return city
-    return None
+    # The longest match wins, so "Mirpur Khas" is not read as "Mirpur".
+    hits = [(len(_fold(alias)), city) for city, aliases in _CITY_ALIASES.items()
+            for alias in aliases if _contains(text, _fold(alias))]
+    return max(hits)[1] if hits else None
 
 
 # Find a recognized area, preferring the selected city.

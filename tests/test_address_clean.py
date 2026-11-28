@@ -130,3 +130,12 @@ class AddressCleanTests(unittest.TestCase):
         below = assess_order(Order(9999, good, 14)).score
         above = assess_order(Order(10001, good, 14)).score
         self.assertLess(abs(above - below), 0.01)
+
+
+class MoreCitiesTests(unittest.TestCase):
+    # Orders from cities outside the four with area data are not flagged "missing city".
+    def test_other_cities_are_recognized_and_longest_name_wins(self):
+        self.assertEqual(clean_address("House 12, Street 3, Gulgasht Colony, Multan")["city"], "Multan")
+        self.assertEqual(clean_address("مکان 5 گلی 2 فیصل آباد")["city"], "Faisalabad")
+        self.assertEqual(clean_address("H# 9 unit 7 Mirpur Khas")["city"], "Mirpur Khas")
+        self.assertNotIn("missing_city", clean_address("House 3, Saddar, Peshawar")["flags"])
