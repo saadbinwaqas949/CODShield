@@ -151,6 +151,9 @@ The test suite is intended to run offline and mocks database-facing services, th
 - Address cleaning and risk scoring are rules, not a trained model and not a map lookup.
 - Urdu voice on Twilio calls is unconfirmed. We haven't verified which voice and speech settings work for Urdu on a real account.
 - We haven't measured real return rates ourselves yet, so we don't quote any numbers here.
+- `confirmation_calls` has no unique rule on (order, attempt), so its `on conflict do nothing` prevents no duplicates.
+- `order_items` cannot store a size or other variant.
+- `db/schema.sql` was rebuilt from the live Supabase (PostgreSQL 17) catalog on 2026-11-25. Schema plus migrations 002–005 matched the live database on a throwaway copy.
 
 ## Possible future work
 
