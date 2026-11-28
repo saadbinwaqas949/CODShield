@@ -1,182 +1,104 @@
 # CODShield
 
-In Pakistan, a lot of online orders are paid for in cash when the parcel arrives. Customers like it because they only pay for something they can hold. Sellers get burned by it: someone orders, the ad has been paid for, the parcel has been packed and shipped, and then nobody opens the door. The seller pays the courier both ways and gets nothing.
+An order desk for Pakistani sellers who sell on Facebook, Instagram and WhatsApp and get paid cash on delivery. In Urdu and Roman Urdu, built for a phone.
 
-CODShield is our attempt at a back office that catches those orders early. A customer chats with the shop in English, Urdu or Roman Urdu, and an AI assistant takes the order. The system then scores how risky the order looks and explains why. Shaky orders get a confirmation call, and when the AI gets stuck, the chat goes to a human on the staff inbox.
+- **Orders come in three ways, none needing Meta approval:** a shop link customers order from, an AI chat link that answers questions and takes orders, or the seller pastes a WhatsApp chat and the app turns it into an order.
+- **Every order is checked:** the address is cleaned and the order gets a return-risk score with reasons. Prices and stock always come from the seller's own product list, never from the AI or the customer.
+- **Risky orders get confirmed:** the seller taps one button and sends a confirmation link from their own WhatsApp; the customer confirms, cancels, or corrects the address.
+- **"Aaj ke orders":** one screen to confirm, ship (one tap, or all ready orders at once), and mark delivered or returned.
+- **Results from the seller's own data:** return rate, orders cancelled before shipping, link open rates. No invented savings.
+- **Price:** first 30 shipped orders a month free, then Rs 15 per shipped order, never more than Rs 5,000 a month (a starting guess, see `docs/DECISION_MEMO.md`).
 
-This README describes the current implementation and calls out simulated or unverified parts.
+Why this shape: `docs/DECISION_MEMO.md`. What is real, sandboxed or not built: `docs/HONESTY.md`.
 
-## What works and what doesn't
+## Try it in two minutes (no database or keys needed)
 
-| Piece | Where it stands |
-|---|---|
-| Browser chat that takes orders | Works in our tests. Prices and stock always come from the database, never from the AI or the customer. |
-| Address cleaning | Works. Rule-based: it tidies Pakistani addresses using a list of local areas and spellings. It does not use maps or geocoding. |
-| Risk scoring | Works. Simple, readable rules. Every score is saved with its reasons. |
-| Staff inbox (`/staff`) | Built and tested with mocks. When the AI can't answer a product question, it hands the chat to a person. Needs migration 005. |
-| Product manager | Built. Staff can edit price, stock, description and image links. |
-| Confirmation calls | The default "fake" provider works. The browser and Twilio providers are written and tested with mocks, but we haven't yet run them end to end against a real browser or real Twilio. |
-| Event worker | Works. Retries failed events. |
-| Couriers | Simulated only. `simulate_courier.py` invents delivery outcomes. |
-| WhatsApp | Not built. The web chat uses the same functions a WhatsApp webhook would call. |
-| Cross-seller fraud graph | Not built yet. Today we only flag a phone number after repeated refused or returned orders. |
+Needs Python 3.14 (the tested version) and Node.js 20+ (only for the local demo database and tests).
 
-## How it fits together
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+cd tools\pglite; npm ci; cd ..\..
+.venv\Scripts\python run.py --demo
+```
 
-The workflow is event-driven: handlers save events in PostgreSQL, and a background worker passes each event to its registered handler. Handlers also use shared helpers for tasks such as address cleanup, risk scoring, and provider calls.
+Open http://127.0.0.1:8000 — landing page; `/app` — seller app (sign up, or use the demo shop: 0300 0000001, PIN 1234); `/s/demo-store` — the demo shop's customer page. In a second terminal, `.venv\Scripts\python scripts\demo.py` walks a new seller from sign-up to a delivered order.
+
+`--demo` uses a throwaway local database and switches AI off; add `--ai` to use your Gemini key.
+
+## Run against Supabase (or any PostgreSQL)
+
+```powershell
+Copy-Item .env.example .env      # fill in DATABASE_URL, HASH_SALT, PHONE_ENC_KEY, ADMIN_ACCESS_TOKEN, PUBLIC_BASE_URL
+.venv\Scripts\python migrate.py  # builds an empty database from db/schema.sql, then applies migrations/
+.venv\Scripts\python run.py      # web server + event worker
+```
+
+`.env.example` explains every setting and how to generate each secret. Never commit `.env`.
+
+## Pages
+
+| Path | Who | What |
+|---|---|---|
+| `/` | everyone | Landing page with the full price and what we do not do |
+| `/app` | seller | Sign-up/login, orders, new order (paste chat or type), products (type, sheet, photo, voice note), links, settings, pricing and usage, results, AI chat inbox |
+| `/s/<shop>` | customer | Pick items, give name/phone/address, check the read-back, confirm |
+| `/s/<shop>/chat` | customer | AI chat in Urdu, Roman Urdu or English |
+| `/c/<token>` | customer | Confirm, cancel, or correct the address of an order |
+| `/admin` | us | Every shop's usage, bill, link rates and AI cost (needs `ADMIN_ACCESS_TOKEN`; shows no customer data) |
+| `/healthz` | ops | Health check with a database round trip |
+
+## How it works
 
 ```
-customer (browser chat)
-        |
+shop link / chat link / pasted chat ──> order (prices and stock from locked DB rows)
+        │
         v
-   FastAPI web gateway  --->  events table (Postgres / Supabase)
-                                      |
-                                      v
-                                 worker.py
-                                      |
-      sales agent -> address cleaner -> risk score -> confirmation -> dispatch -> delivery outcome
+ events table (PostgreSQL) ──> worker: address cleaner ─> risk score ─┬─ low ──> ready to ship
+                                                                       └─ medium/high ──> confirmation link
+seller taps Ship ──> courier (manual by default) ──> dispatched ──> billing meter (once per order)
+seller taps Delivered / Returned ──> outcome ──> per-seller phone history ──> next risk score
 ```
 
-One order goes like this:
+- Order status only moves along `events.TRANSITIONS`, and only `handlers.set_status()` changes it (`docs/STATUS_MAP.md`).
+- Seller taps (Ship, Confirm, Cancel, Delivered) run their handlers immediately in the same request; everything else goes through the worker, which retries 3 times (10 s, 60 s).
+- Phones are stored encrypted (Fernet, `PHONE_ENC_KEY`) and hashed with a secret salt (`HASH_SALT`, required). PINs are scrypt hashes; confirmation-link and session tokens are stored only as SHA-256.
+- Gemini (`gemini-3.5-flash-lite` by default) is used for the AI chat and for reading pasted chats, price-list photos and voice notes. Without a key, chat parsing and typed/sheet product lists still work with rules.
 
-1. The customer sends a message. The gateway saves it and writes a `message.received` event.
-2. The worker passes it to the sales agent, which asks the model what to say. When the customer clearly agrees, an order is created.
-3. The address is cleaned and the order gets a risk score with reasons.
-4. Low-risk orders are dispatched. Medium- and high-risk orders request confirmation.
-5. The call result moves the order to confirmed, cancelled, or "needs a human".
-6. When a delivery result arrives, the order is closed. A phone number with repeated bad outcomes gets flagged, so its next order scores higher.
+## Front end
 
-Order status can only move along allowed steps, which are defined in `events.py`. For example, an order can't jump from created to delivered.
-
-## Models and infrastructure
-
-The sales agent uses Gemini through `llm.py`. Gemini is the model provider for the current implementation and is the planned provider going forward. Configure it with `GEMINI_API_KEY`; `GEMINI_MODEL` can select a model, and defaults are set in `llm.py`.
-
-## Getting started
-
-You'll need Python 3.10+, a PostgreSQL 15+ database, and a Gemini API key. The database needs the pgvector extension (included in Supabase). `db/schema.sql` holds the base tables, read from the live database on 2026-11-25; the migrations add the rest.
-
-**1. Install**
-
-```powershell
-python -m pip install -r requirements.txt
-```
-
-**2. Configure**
-
-```powershell
-Copy-Item .env.example .env      # macOS/Linux: cp .env.example .env
-```
-
-Fill in `.env`. Keep it private and never commit it. The main settings are:
-
-| Setting | What it's for |
-|---|---|
-| `DATABASE_URL` | Your Postgres connection string |
-| `GEMINI_API_KEY` | Gemini API key; Gemini is the current and planned model provider |
-| `STAFF_ACCESS_TOKEN` | The password for the staff page |
-| `PHONE_ENC_KEY` | Encrypts customer phone numbers. Create one with the command below and back it up, because a lost key means saved numbers can't be read. |
-| `HASH_SALT` | Secret used when hashing phones and addresses. Keep it stable. |
-| `CALL_PROVIDER` | `fake` (default), `browser`, or `twilio` |
-| `PUBLIC_BASE_URL`, `TWILIO_*` | Only needed for real calls |
-
-```powershell
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-```
-
-`.env.example` lists every variable.
-
-**3. Set up the database**
-
-Skip `db/schema.sql` if your database already has the tables. For an empty database, run the whole file once (for example in the Supabase SQL editor). Then apply the migrations:
-
-```powershell
-python migrate.py
-```
-
-If you ever run a migration by hand, add its filename to the `schema_migrations` table so the runner doesn't apply it again.
-
-**4. Add the demo shop**
-
-```powershell
-python seed.py
-```
-
-## Running the demo
-
-Open two terminals in the project folder.
-
-```powershell
-python worker.py                          # terminal 1: the event worker
-python -m uvicorn web_gateway:app --reload   # terminal 2: the web server
-```
-
-- Customer chat: http://127.0.0.1:8000/
-- Staff page: http://127.0.0.1:8000/staff (sign in with your `STAFF_ACCESS_TOKEN`)
-
-Try typing "1 shirt chahiye", then give a name and address, and say yes. Watch the worker terminal as the order moves along.
-
-A few helpers for testing without the full chat:
-
-```powershell
-python fake_order.py          # creates an order directly, no AI (type DHA for a riskier address)
-python simulate_courier.py    # pretends the courier delivered or failed
-python chat_cli.py            # chat from the terminal (needs the worker and a model key)
-python smoke_test.py          # runs two full orders through the real database (stop the worker first)
-```
-
-## The staff page
-
-- **Inbox:** conversations the AI handed off. Staff can take over, reply, and hand the chat back to the AI. While a chat is waiting for or with staff, the AI stays quiet.
-- **Products:** edit prices, stock, descriptions and image links.
-- **Overview:** order counts, delivered value and AI usage cost. Cost tracking is partial, because some model calls can't be tied to a single order.
+Plain HTML with one small script per page (`web/`), no build step and no web fonts: it loads fast on a low-end phone and needs no toolchain on the shared laptop. Urdu is right-to-left; every tap target is at least 52 px.
 
 ## Tests
 
 ```powershell
-python -m unittest
+.venv\Scripts\python -m unittest
 ```
 
-The test suite is intended to run offline and mocks database-facing services, the model, and Twilio. It does not verify a live Supabase connection or live Twilio credentials. `scripts/eval_sales.py` is an optional check that sends scripted conversations to Gemini and may use API credits. All tests use `unittest`, so no extra test package is needed.
+91 tests, offline. Most run against a real PostgreSQL started from `tools/pglite` (PGlite, Postgres compiled to WebAssembly), rebuilt from `db/schema.sql` + `migrations/` for every test; they skip if Node.js packages are missing. GitHub Actions runs the same suite on every push. No test touches Supabase, Gemini, Twilio or a courier.
 
-## Security notes
+## Docs
 
-- Phone numbers are stored hashed (for matching) and encrypted (so a call can dial them). Anything shared across sellers uses hashes only.
-- The staff page is protected by one shared token. That's fine for a demo and not enough for production. Don't put this on the open internet as it is.
-- The demo web endpoints have simple limits (message length, rate limiting in memory) and no user accounts.
+| File | What |
+|---|---|
+| `codshield-finale.md` | The owner's brief and verified context |
+| `docs/DECISION_MEMO.md` | What CODShield became and why, kill criteria, 14-day test plan |
+| `docs/HONESTY.md` | What is real, tested live, sandboxed, or not built |
+| `docs/RUNBOOK.md` | Run, deploy, migrate, secrets, what to do when something breaks |
+| `docs/STATUS_MAP.md` | Order statuses and the change log of the map |
+| `docs/OWNER_TODO.md` | Things only the owner can do |
+| `docs/FILE_MAP.md` | Every file and what it is for |
+| `docs/PROGRESS.md` | Changelog |
 
 ## Known limitations
 
-- The chat and couriers are for demos. There is no WhatsApp or live courier integration.
-- Address cleaning and risk scoring are rules, not a trained model and not a map lookup.
-- Urdu voice on Twilio calls is unconfirmed. We haven't verified which voice and speech settings work for Urdu on a real account.
-- We haven't measured real return rates ourselves yet, so we don't quote any numbers here.
-- `confirmation_calls` has no unique rule on (order, attempt), so its `on conflict do nothing` prevents no duplicates.
-- `order_items` cannot store a size or other variant.
-- `db/schema.sql` was rebuilt from the live Supabase (PostgreSQL 17) catalog on 2026-11-25. Schema plus migrations 002–005 matched the live database on a throwaway copy.
-
-## Possible future work
-
-WhatsApp, real courier tracking, a fraud graph that links phones and addresses across sellers, Urdu voice notes for ordering, and a replay mode that shows how many returns the system would have caught on past orders.
-
-## Project layout
-
-| File | What it does |
-|---|---|
-| `worker.py` | Reads events and runs the right handlers |
-| `handlers.py` | `sales_agent()` plus the orchestrator, address cleaner, risk engine, calls, dispatch, and learning handlers |
-| `db/schema.sql` | Base tables for an empty database |
-| `events.py` | Event types and allowed order status changes |
-| `web_gateway.py`, `web/` | Web server, chat page, staff page, call page |
-| `gateway.py`, `phone_crypto.py` | Receiving messages, phone hashing and encryption |
-| `llm.py` | Model client |
-| `risk.py`, `address_clean.py`, `data/areas.csv` | Scoring rules and address cleaning |
-| `call_agent.py`, `call_providers/` | Confirmation call logic (fake, browser, Twilio) |
-| `migrations/`, `migrate.py` | Database changes and the runner |
-| `tests/` | Offline tests |
+- No courier API booking or tracking yet: sellers book with their own courier and tap Ship / Delivered / Returned.
+- No payment collection: the bill is metered and shown, nothing is charged.
+- Address areas are known for Lahore, Karachi, Islamabad and Rawalpindi only; 55 more cities are recognized by name.
+- Risk scoring is simple rules, not a trained model; a phone's return history is kept per seller.
+- Twilio calls and voice-note import are not tested live.
+- The in-memory rate limiter assumes one web instance.
 
 ## License
 
 MIT. See `LICENSE`.
-
-Built by the CODShield project team.

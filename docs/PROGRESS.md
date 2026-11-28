@@ -2,6 +2,32 @@
 
 Newest first. Each entry: what changed, how it was checked.
 
+## 2026-11-29: Supabase migrated to the seller app
+- Backup before the change: `C:\Users\Saad\Desktop\CODShield_backups\supabase_public_tables_2026-11-29_before_008.json` (outside the repo; demo data only: 1 seller, 7 orders).
+- Checked first: no duplicate `(order, attempt)` rows in `confirmation_calls` (the new unique index would have failed); no queued or failed events.
+- `migrate.py` applied `008_seller_app.sql`. After: 21 tables, all with row security; 0 table grants to `anon`/`authenticated`.
+- `.env` got the now-required `HASH_SALT` and a new `ADMIN_ACCESS_TOKEN` (generated locally, never printed). Old demo customers were hashed with the removed public fallback salt, so they will not match new orders; demo data only.
+- Live end-to-end run against Supabase (in-process, scripted seller and customer): sign-up → products → shop-link order → medium risk → confirmation link → address change → confirmed → Ship → Delivered, 0 handler failures. The test shop and all its rows were deleted afterwards; 1 seller (the old Demo Store) remains.
+- Latency from this laptop: ~110 ms per query to Singapore, so the scripted run took ~38 s. Production must run in the same region (`render.yaml`: Singapore). Added a small connection pool (saves ~0.7 s connect per request).
+
+## 2026-11-29: Gemini live checks (made-up data)
+- `gemini-3.6/3.7/3.8-flash` returned 503 "high demand" or timed out; `gemini-3.5-flash-lite` answered in ~1 s. Default switched to Flash-Lite (also the cheaper model the memo asked for), with one fallback model on overload.
+- Live with the real key: pasted Roman Urdu chat → correct order draft (1.0 s); rate-list photo → 4/4 products with exact prices incl. an Urdu line (1.8 s); AI sales chat on a shop link → read-back and order placed (~2 s per reply). Voice notes not tested live.
+
+## 2026-11-29: Product built (step 6)
+Commits `474fbc4` … see `git log`. Checked by 91 offline tests (most on a real PostgreSQL via PGlite) and a browser walk-through at 375×812.
+- **Seller accounts:** phone + PIN (scrypt, 5 tries then 15-minute lock), session cookie, everything scoped per seller. `HASH_SALT` required (Part B blocker 4 fixed).
+- **Orders without Meta approval:** shop order link with read-back, AI chat link per shop, pasted chat → draft, manual entry. Prices and stock from locked rows; changed price → new read-back.
+- **Confirmation link** forwarded from the seller's own WhatsApp (`wa.me`), customer confirms / cancels / corrects address / opts out of calls. Link tokens stored as hashes.
+- **Ship** is a seller tap (no more automatic fake dispatch), manual courier by default, one billing row per shipped order. Status map: `cleared`/`confirmed` → `cancelled` added (`docs/STATUS_MAP.md`).
+- **Products:** typed list, sheet/CSV, price-list photo, voice note (Gemini), review before saving; photos stored in the database.
+- **Results page** with measured numbers only; **usage page** with the plan and this month's bill; **admin view** with no customer data.
+- **Risk:** phone return history is per seller (cross-seller sharing waits for legal review); 55 more cities recognized.
+- **Removed:** the single-shop `/staff` page (its product API listed every seller's products).
+- **Ops:** `run.py` (web + worker; `--demo`), `scripts/demo.py`, Dockerfile, `render.yaml`, CI workflow, `migrate.py` builds an empty database.
+- **Docs:** README, `HONESTY.md`, `RUNBOOK.md`, `STATUS_MAP.md`, `OWNER_TODO.md`, `FILE_MAP.md`.
+- **Not done (needs the owner or real credentials):** deployment, courier API booking (PostEx fields not public), payment collection, live Twilio and voice-note tests. See `docs/OWNER_TODO.md`.
+
 ## 2026-11-29: Supabase cleanup
 - Live project renamed from the default email-based name to `codshield` (org "CODSheild", region ap-southeast-1, PostgreSQL 17.11).
 - Backup of every public table before any change: `C:\Users\Saad\Desktop\CODShield_backups\supabase_public_tables_2026-11-29.json` (outside the repo; holds demo data only).

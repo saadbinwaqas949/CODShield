@@ -1,75 +1,99 @@
 # File map
 
-One line per file: path, then purpose. Updated as the code changes. Generated files (`.venv/`, `__pycache__/`, `uploads/`) are not listed.
+One line per file: path, then purpose. Updated 2026-11-29 after the seller-app build. Generated files (`.venv/`, `__pycache__/`, `tools/pglite/node_modules/`, `uploads/`) are not listed.
 
-## Baseline (as found on 2026-11-29, before any code change)
-
-### Root
+## Root
 | Path | Purpose |
 |---|---|
-| `README.md` | Setup, run commands, feature status, known limitations |
+| `README.md` | What the product is, two-minute demo, how to run, pages, tests, limitations |
+| `CLAUDE.md` | Short pointer for AI assistants: read the brief, follow the rules |
+| `codshield-finale.md` | Owner brief: instructions (Part A) and verified context (Part B) |
 | `LICENSE` | MIT licence |
-| `requirements.txt` | Python dependencies (unpinned; lists unused `streamlit`, misses `uvicorn`) |
-| `.env.example` | Every environment variable name, no values |
-| `.gitignore` | Ignores `.env`, venvs, caches, uploads, the old `uv/` venv |
-| `codshield-finale.md` | Owner brief: instructions (Part A) and context (Part B) |
+| `requirements.txt` | Exact Python package versions |
+| `.env.example` | Every setting, with how to generate each secret (no values) |
+| `.gitignore`, `.dockerignore` | Keep `.env`, venvs, caches and Node packages out of git and images |
+| `Dockerfile` | Production image: runs `migrate.py`, then `run.py` |
+| `render.yaml` | Render deployment blueprint (secrets set in the dashboard) |
+| `.github/workflows/tests.yml` | CI: runs the offline test suite with the PGlite database |
+| `.claude/launch.json` | Local preview config (`run.py --demo` on port 8765) |
 
-### Application
+## Application
 | Path | Purpose |
 |---|---|
-| `events.py` | Pydantic event models and the allowed order status transitions (`TRANSITIONS`) |
-| `db.py` | PostgreSQL connection from `DATABASE_URL`; `save_event` (idempotent insert), `mark_done` |
-| `worker.py` | Polls the `events` table, runs handlers, retries 3 times (10 s, 60 s) then marks failed |
-| `handlers.py` | Sales agent, order creation, status guard `set_status()`, address cleaning, risk scoring, confirmation start, dispatch, delivery learning, staff handoff |
-| `gateway.py` | Starts a conversation (customer upsert, phone hash and encryption) and saves inbound messages as events |
-| `phone_crypto.py` | Pakistani phone normalisation and Fernet encryption (`PHONE_ENC_KEY`) |
-| `llm.py` | Gemini client through Google's OpenAI-compatible endpoint; JSON parsing; logs token usage to `agent_runs` |
-| `risk.py` | Rule-based return-risk score with reasons; customer-history credibility blend (constant 5 orders) |
-| `address_clean.py` | Rule-based Pakistani address parser and quality score; uses `data/areas.csv` |
-| `call_agent.py` | Provider-independent confirmation dialogue (opening, next turn, finish) |
-| `call_providers/__init__.py` | Package marker |
-| `call_providers/browser.py` | Prints a private browser-call link |
-| `call_providers/twilio.py` | Twilio call start, webhook signature check, TwiML builder (mock-tested only) |
-| `web_gateway.py` | FastAPI app: customer chat API, staff inbox/products/overview API, browser and Twilio call endpoints, product images |
-| `web/chat.html` | Customer chat page |
-| `web/staff.html` | Staff page (inbox, products, overview) |
-| `web/call.html` | Browser confirmation-call page |
-| `data/areas.csv` | Cities, areas and spellings used by the address cleaner |
+| `run.py` | One command: web server + event worker; `--demo` starts a throwaway local database with a demo shop |
+| `config.py` | Settings from the environment, startup check (names of missing settings only), `hash_salt()` with no fallback |
+| `web_gateway.py` | FastAPI app: pages, `/healthz`, customer AI chat API, call webhooks; mounts the routers below |
+| `seller_api.py` | `/api/seller/*`: sign-up/login, settings, products and imports, orders (create, parse chat, send link, decide, ship, outcome), usage, results, inbox |
+| `public_api.py` | Shop order link API, confirmation link API, product photos (`/img/<id>`) |
+| `admin_api.py` | `/api/admin/overview`: every shop's usage, bill, link rates, AI cost; no customer data |
+| `auth.py` | PIN hashing (scrypt), lockout, session cookie, `current_seller` dependency |
+| `deps.py` | Per-request database connection and an in-memory rate limiter |
+| `orders_service.py` | Direct orders (shop link, paste, manual) from locked product rows; confirmation-link tokens; WhatsApp message and `wa.me` link |
+| `importers.py` | Product lists (typed, sheet/CSV, photo, voice) and pasted chats → drafts for the seller to review; rules offline, Gemini when on |
+| `billing.py` | Price plan and the per-shipped-order meter |
+| `events.py` | Pydantic event models and the allowed order status moves (`TRANSITIONS`) |
+| `handlers.py` | Event handlers: AI sales agent, order creation, `set_status()`, address cleaning, risk, confirmation start, ship, seller decisions, delivery learning, staff handoff |
+| `worker.py` | Polls the events table, runs handlers, retries; `handle_now` runs a seller tap's handlers in the request |
+| `db.py` | PostgreSQL connection (`DB_SINGLE_CONNECTION` mode for the local demo), `save_event`, `mark_done` |
+| `gateway.py` | Starts a chat conversation (customer upsert, phone hash and encryption) and saves inbound messages |
+| `phone_crypto.py` | Pakistani phone normalisation and Fernet encryption |
+| `llm.py` | Gemini: chat via the OpenAI-compatible endpoint; JSON/image/audio via the native API with one fallback model; logs token use |
+| `risk.py` | Rule-based return-risk score with reasons; customer-history credibility blend |
+| `address_clean.py` | Rule-based Pakistani address parser and quality flags; 59 cities |
+| `call_agent.py` | Confirmation dialogue and `finish_call` (also records link answers) |
+| `call_providers/browser.py`, `call_providers/twilio.py` | Older browser-call demo and Twilio calls (mock-tested only) |
+| `couriers/__init__.py` | Courier interface and adapter choice |
+| `couriers/manual.py` | Default: seller books their own courier; stores the name and tracking number they type |
+| `couriers/sandbox.py` | Fake tracking numbers for tests and demos |
+| `couriers/postex.py` | Verified PostEx endpoint facts only; refuses to book until the official field list is known |
+| `data/areas.csv` | Areas and spellings for Lahore, Karachi, Islamabad, Rawalpindi |
 
-### Database
+## Web (`web/`)
 | Path | Purpose |
 |---|---|
-| `db/schema.sql` | Base tables for an empty database (read from the live catalog 2026-11-25) |
-| `migrations/002_call_sessions.sql` | `call_sessions` table |
-| `migrations/003_address_cleaning.sql` | `addresses.address_flags` |
-| `migrations/004_event_retries.sql` | Event retry columns; one external call per order attempt |
-| `migrations/005_product_info_and_handoff.sql` | Product description/attributes/images, message media, conversation handoff mode |
-| `migrate.py` | Applies unapplied migration files and records them in `schema_migrations` |
+| `landing.html` | Landing page with honest pricing and sign-up |
+| `app.html`, `static/app.js` | Seller app (single page, hash routes) |
+| `shop.html`, `static/shop.js` | Customer order page for one shop |
+| `confirm.html` | Customer confirmation link page |
+| `chat.html` | Customer AI chat on a shop's chat link |
+| `admin.html` | Admin view |
+| `call.html` | Older browser confirmation-call page |
+| `static/base.css` | Shared styles (mobile first, right-to-left aware) |
+| `static/i18n.js` | Urdu and Roman Urdu strings; risk reasons in both |
+| `static/util.js` | Fetch wrapper, escaping, money, toasts, image shrinking |
 
-### Scripts
+## Database
 | Path | Purpose |
 |---|---|
-| `seed.py` | Creates "Demo Store" with 3 products |
-| `fake_order.py` | Creates one order directly, no AI |
-| `simulate_courier.py` | Invents delivery outcomes for dispatched orders |
-| `smoke_test.py` | Two full orders through a real database (worker must be stopped) |
-| `chat_cli.py` | Terminal chat against the worker |
+| `db/schema.sql` | Base tables (applied automatically by `migrate.py` on an empty database) |
+| `migrations/002`–`007` | Call sessions, address flags, event retries, product details and handoff, row security, drop unused vector column |
+| `migrations/008_seller_app.sql` | Seller sign-in and settings, sessions, product `active`, customer call opt-out, confirmation links, courier fields, billing meter, product photos, AI cost per seller |
+| `migrate.py` | Applies unapplied migrations and records them in `schema_migrations` |
+
+## Scripts
+| Path | Purpose |
+|---|---|
+| `seed.py` | Demo Store (`/s/demo-store`, sign-in 0300 0000001 / PIN 1234) with 5 products; for local demos, never production |
+| `scripts/demo.py` | A first-time seller from sign-up to a delivered order over HTTP (local servers only) |
+| `simulate_courier.py` | Invents delivery outcomes for demos |
+| `fake_order.py`, `chat_cli.py`, `smoke_test.py` | Older helpers: one order without AI, terminal chat, two orders through a real database |
 | `scripts/eval_sales.py` | Scripted conversations sent to Gemini (costs API credits) |
 | `scripts/evaluate_risk.py` | Scores `tests/addresses.csv` with the risk rules |
+| `tools/pglite/server.mjs`, `package.json`, `package-lock.json` | Throwaway PostgreSQL (PGlite) for tests and `run.py --demo` |
 
-### Tests (all `unittest`, offline, database faked with in-memory cursors)
+## Tests (`tests/`, all `unittest`, offline)
 | Path | Purpose |
 |---|---|
-| `tests/test_actuarial_risk.py` | Credibility blend |
-| `tests/test_address_clean.py` | Address parser and flags |
-| `tests/test_call_agent.py` | Confirmation dialogue |
-| `tests/test_call_providers.py` | Provider selection |
-| `tests/test_phone_crypto_twilio.py` | Phone encryption, Twilio signature and TwiML |
-| `tests/test_sales_agent.py` | Sales agent replies, read-back, handoff, images |
-| `tests/test_sales_order_flow.py` | Order creation, stock, status transitions |
-| `tests/test_web_gateway.py` | HTTP endpoints with a fake database |
-| `tests/test_worker_changed_address.py` | Worker retries and changed-address confirmation |
-| `tests/addresses.csv` | Address samples for tests and `evaluate_risk.py` |
+| `__init__.py` | Safe test settings (no live database, AI, calls or couriers) |
+| `pgtest.py` | Real-PostgreSQL harness: fresh schema per test, shared connection |
+| `test_seller_flow.py` | End to end: sign-up → products → shop order → risk → link → ship → delivered; tenancy, lockout, prices, stock, paste chat, demo script |
+| `test_products_admin.py` | Products and photos, AI-off import, settings, inbox, admin view, health check, `migrate.py` on an empty database |
+| `test_importers.py` | Product list and chat parsers, AI guard rails, model fallback |
+| `test_address_clean.py`, `test_actuarial_risk.py` | Address parser, city coverage, risk rules |
+| `test_sales_agent.py`, `test_sales_order_flow.py` | AI sales chat: read-back, stock, prices, handoff, images |
+| `test_web_gateway.py` | Pages and customer chat endpoints (fake database) |
+| `test_call_agent.py`, `test_call_providers.py`, `test_phone_crypto_twilio.py`, `test_worker_changed_address.py` | Confirmation dialogue, Twilio helpers, worker retries |
+| `addresses.csv` | Address samples |
 
-### Removed in the cleanup (see `docs/CLEANUP_LOG.md`)
-`AGENTS.md`, `CODShield_Complete_Study_Guide.pdf`, `.clinerules`, the `uv/` virtual environment, the outer `NVIDIA_Project` folder and its empty Chimera git repository.
+## Docs (`docs/`)
+`DECISION_MEMO.md` (the decision), `HONESTY.md` (real vs sandboxed), `RUNBOOK.md`, `STATUS_MAP.md`, `OWNER_TODO.md`, `PROGRESS.md` (changelog), `CLEANUP_LOG.md` (what the cleanup removed), this file.
