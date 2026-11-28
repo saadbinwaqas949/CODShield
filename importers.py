@@ -182,7 +182,7 @@ NAME_HINT = re.compile(
     r"(?:\bname\b|\bnaam\b|نام)\s*(?:is|hai|ہے)?\s*[:\-]?\s*([A-Za-z؀-ۿ][A-Za-z؀-ۿ .]{1,40})", re.I)
 ADDRESS_HINT = re.compile(r"(?:\baddress\b|\bpata\b|\bpta\b|پتہ|ایڈریس)\s*(?:is|hai|ہے)?\s*[:\-]?\s*(.{8,300})", re.I)
 ADDRESS_WORDS = re.compile(
-    r"\b(?:house|h#|h\s?no|street|st#|gali|mohalla|mohallah|sector|block|phase|road|rd|town|colony|"
+    r"\b(?:house|h#|h\s?no|ghar|makan|street|st#|gali|mohalla|mohallah|sector|block|phase|road|rd|town|colony|"
     r"near|nazd|flat|apartment|plot|village|chak|tehsil|district)\b|مکان|گلی|محلہ|سیکٹر|بلاک|روڈ|کالونی|نزد", re.I)
 NAME_STOPWORDS = {"aur", "and", "kya", "batayein", "bataen", "bata", "please", "plz", "or", "bhi", "likhein", "send"}
 QTY_WORDS = {"ek": 1, "aik": 1, "one": 1, "do": 2, "two": 2, "teen": 3, "three": 3, "char": 4,
@@ -310,14 +310,29 @@ def _rule_chat_draft(text, products):
     for line in answers:
         m = NAME_HINT.search(line)
         if m and m.group(1).split()[0].lower() not in NAME_STOPWORDS:
-            name = " ".join(m.group(1).split()[:3])
+            words = []
+            for w in m.group(1).split():
+                bare = w.strip(".,!")
+                if bare.lower() in ("hai", "he", "hain", "ہے", "ہیں") or not bare:
+                    break
+                words.append(bare)
+                if w.endswith((".", ",", "!")) or len(words) == 3:
+                    break
+            name = " ".join(words)
     address = ""
-    addr_m = next((m for m in map(ADDRESS_HINT.search, answers) if m), None)
+    # "pura pata bhej dein" asks for an address; it is not one.
+    addr_m = next((m for m in map(ADDRESS_HINT.search, answers)
+                   if m and (re.search(r"\d", m.group(1)) or ADDRESS_WORDS.search(m.group(1)))), None)
     if addr_m:
         address = addr_m.group(1)
     else:
         candidates = [l.strip() for l in body.splitlines() if ADDRESS_WORDS.search(l)]
         address = max(candidates, key=len) if candidates else ""
+    # Keep only the sentences that look like an address ("Mera naam X hai. Ghar 14 ...").
+    parts = [x for x in re.split(r"(?<=[.۔])\s+", address) if x.strip()]
+    if len(parts) > 1:
+        kept = [x for x in parts if re.search(r"\d", x) or ADDRESS_WORDS.search(x)]
+        address = " ".join(kept) or address
     phones = _phones_in(text)
     return {"customer_name": name, "phone": phones[0] if phones else "",
             "address": " ".join(address.split())[:400], "items": items}

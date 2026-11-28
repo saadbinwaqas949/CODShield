@@ -54,6 +54,16 @@ class ChatDraftTests(unittest.TestCase):
         self.assertEqual(draft["missing"], [])
         self.assertFalse(draft["used_ai"])
 
+    def test_names_and_addresses_inside_sentences(self):
+        draft = importers.parse_chat(
+            "[29/11/26, 8:10 PM] +92 321 5550199: AoA, mujhe do kurtiyan chahiye aur ek khussa size 38\n"
+            "[29/11/26, 8:11 PM] Shop: Ji zaroor, apna naam aur pura pata bhej dein\n"
+            "[29/11/26, 8:12 PM] +92 321 5550199: Mera naam Sadia Iqbal hai. Ghar no 14 gali 3 mohalla Islampura, Sialkot\n",
+            PRODUCTS)
+        self.assertEqual((draft["customer_name"], draft["phone"], draft["address"]),
+                         ("Sadia Iqbal", "+923215550199", "Ghar no 14 gali 3 mohalla Islampura, Sialkot"))
+        self.assertEqual(draft["items"], [{"product_id": "p-kurti", "qty": 2}, {"product_id": "p-khussa", "qty": 1}])
+
     def test_one_word_of_a_long_name_is_not_enough(self):
         draft = importers.parse_chat("Suit kitne ka hai? 3 dupatta chahiye", PRODUCTS)
         self.assertEqual(draft["items"], [{"product_id": "p-dupatta", "qty": 3}])
@@ -77,6 +87,23 @@ class ChatDraftTests(unittest.TestCase):
 
 
 class GeminiNativeTests(unittest.TestCase):
+    def test_overloaded_model_falls_back_once(self):
+        calls = []
+
+        def fake_once(model, *args):
+            calls.append(model)
+            raise llm.AIUnavailable("http_503")
+        with patch("llm.ai_enabled", create=True), patch("config.ai_enabled", return_value=True),                 patch.object(llm, "_generate_once", side_effect=fake_once):
+            with self.assertRaises(llm.AIUnavailable):
+                llm.generate_json("prompt", model="gemini-x")
+        self.assertEqual(calls, ["gemini-x", llm.FALLBACK_MODEL])
+
+    def test_bad_request_is_not_retried(self):
+        with patch("config.ai_enabled", return_value=True),                 patch.object(llm, "_generate_once", side_effect=llm.AIUnavailable("http_400")) as once:
+            with self.assertRaises(llm.AIUnavailable):
+                llm.generate_json("prompt")
+        self.assertEqual(once.call_count, 1)
+
     def test_ai_off_raises_without_a_request(self):
         with patch("llm.httpx.Client") as client:
             with self.assertRaises(llm.AIUnavailable):

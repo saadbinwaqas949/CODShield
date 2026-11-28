@@ -33,8 +33,8 @@ def _get_client():
 
 # Request a JSON response from Gemini and record usage when available.
 def ask_json(system, history, cur=None):
-    # Gemini 3.5 Flash-Lite was returning 503s; 3.6 Flash passed the live chat check.
-    model = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+    # Model availability changes week to week; see DEFAULT_MODEL below.
+    model = os.getenv("GEMINI_MODEL") or DEFAULT_MODEL
     max_tokens = int(os.getenv("LLM_MAX_TOKENS", "1500"))
     if max_tokens <= 0:
         raise ValueError("LLM_MAX_TOKENS must be greater than zero")
@@ -119,6 +119,21 @@ class AIUnavailable(RuntimeError):
     """AI is switched off (AI_PROVIDER=fake or no key) or the request failed."""
 
 
+# Flash-Lite is the default: cheapest per token (docs/DECISION_MEMO.md) and, on
+# 2026-11-29, the only Flash model answering this key while 3.6/3.7/3.8 Flash
+# returned 503 "high demand" or timed out. One fallback model is tried on overload.
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODEL = "gemini-flash-lite-latest"
+_RETRY_ON = {"http_429", "http_500", "http_502", "http_503", "http_504", "ReadTimeout", "ConnectTimeout",
+             "ConnectError", "RemoteProtocolError"}
+
+
+def _models(model=None):
+    first = model or os.getenv("GEMINI_PARSER_MODEL") or os.getenv("GEMINI_MODEL") or DEFAULT_MODEL
+    second = os.getenv("GEMINI_FALLBACK_MODEL", FALLBACK_MODEL)
+    return [first] + ([second] if second and second != first else [])
+
+
 def generate_json(prompt, parts=(), cur=None, agent="parser", seller_id=None, model=None,
                   max_tokens=None):
     """Ask Gemini for one JSON value. `parts` are extra inputs, for example
@@ -127,11 +142,22 @@ def generate_json(prompt, parts=(), cur=None, agent="parser", seller_id=None, mo
     from config import ai_enabled
     if not ai_enabled():
         raise AIUnavailable("ai_off")
-    model = model or os.getenv("GEMINI_PARSER_MODEL") or os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
-    timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "15")) * 2
+    error = None
+    for name in _models(model):
+        try:
+            return _generate_once(name, prompt, parts, cur, agent, seller_id, max_tokens)
+        except AIUnavailable as exc:
+            error = exc
+            if str(exc) not in _RETRY_ON:
+                break
+    raise error
+
+
+def _generate_once(model, prompt, parts, cur, agent, seller_id, max_tokens):
+    timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "15"))
     config = {"responseMimeType": "application/json", "temperature": 0.1,
               "maxOutputTokens": int(max_tokens or os.getenv("LLM_MAX_TOKENS", "1500"))}
-    if model.startswith("gemini-3"):
+    if model.startswith("gemini-3") and "lite" not in model:
         config["thinkingConfig"] = {"thinkingLevel": "low"}
     body = {"contents": [{"role": "user", "parts": [{"text": prompt}, *parts]}],
             "generationConfig": config}
