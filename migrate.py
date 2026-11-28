@@ -1,4 +1,4 @@
-"""Apply pending SQL files in migrations/ once each.
+"""Apply pending SQL files in migrations/ once each (and db/schema.sql first on an empty database).
 
 If a migration is applied manually in Supabase, register its basename first:
 INSERT INTO schema_migrations (filename) VALUES ('003_address_cleaning.sql');
@@ -15,6 +15,12 @@ def main():
     try:
         conn = connect()
         with conn.cursor() as cur:
+            # An empty database gets the base schema first (one command for a new deployment).
+            cur.execute("select to_regclass('public.sellers') is null")
+            if cur.fetchone()[0]:
+                cur.execute((Path(__file__).parent / "db" / "schema.sql").read_text(encoding="utf-8"))
+                conn.commit()
+                print("applied: db/schema.sql (empty database)")
             cur.execute(
                 "create table if not exists schema_migrations ("
                 "filename text primary key, applied_at timestamptz not null default now())"

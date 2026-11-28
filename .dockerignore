@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.git
+.venv
+venv
+__pycache__
+*.pyc
+uploads
+tools/pglite/node_modules
+tests
+.claude
+*.log

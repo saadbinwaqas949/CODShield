@@ -4,6 +4,7 @@ from uuid import uuid4
 
 os.environ["CALL_PROVIDER"] = "fake"
 os.environ["FAKE_CALL_OUTCOME"] = "confirmed"
+os.environ["COURIER_PROVIDER"] = "sandbox"
 
 import events as ev
 from pydantic import TypeAdapter
@@ -89,8 +90,16 @@ def run():
             drain(cur, conn, order)
             cur.execute("select status,risk_level,risk_score from orders where id=%s", (order,))
             status, level, score = cur.fetchone()
-            if status != "dispatched":
+            if status not in ("cleared", "confirmed"):
                 raise AssertionError(f"Order pipeline stopped at {status!r}")
+            # Nothing ships by itself: tap Ship like the seller would (sandbox courier).
+            save_event(cur, ev.ShipRequested(
+                seller_id=seller, correlation_id=order, idempotency_key=f"smoke-ship-{order}", order_id=order))
+            conn.commit()
+            drain(cur, conn, order)
+            cur.execute("select status from orders where id=%s", (order,))
+            if cur.fetchone()[0] != "dispatched":
+                raise AssertionError("Ship did not dispatch the order")
             if address == "DHA" and level != "medium":
                 raise AssertionError(f"DHA address expected medium risk, got {level!r} ({score})")
             if address == "DHA":

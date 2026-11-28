@@ -306,3 +306,16 @@ class SellerFlowTests(DbTestCase):
         self.assertEqual(self.order_by_ref(order["ref"])["status"], "cleared")
         self.assertEqual(self.q1("select count(*) from billing_events")[0], 0)
         self.assertEqual(self.client.put("/api/seller/settings", json={"courier": "postex"}).status_code, 422)
+
+
+class DemoScriptTests(DbTestCase):
+    def test_demo_script_runs_from_signup_to_delivered(self):
+        import web_gateway
+        from scripts import demo
+        deps.reset_rate_limits()
+        lines = []
+        with patch.dict(os.environ, {"CALL_PROVIDER": ""}), TestClient(web_gateway.app) as seller, \
+                TestClient(web_gateway.app) as customer:
+            results = demo.run(seller, customer, say=lines.append, drain=self.drain)
+        self.assertEqual((results["orders"], results["delivered"]), (1, 1))
+        self.assertEqual(len(lines), 9)

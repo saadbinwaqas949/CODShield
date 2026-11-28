@@ -1,0 +1,29 @@
+# Render blueprint (https://render.com/docs/blueprint-spec). Not deployed yet:
+# needs the owner's Render account (docs/OWNER_TODO.md). Secrets are set in the
+# Render dashboard (sync: false), never in this file.
+services:
+  - type: web
+    name: codshield
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: HASH_SALT
+        sync: false
+      - key: PHONE_ENC_KEY
+        sync: false
+      - key: ADMIN_ACCESS_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.6-flash
+      - key: GEMINI_INPUT_USD_PER_MILLION
+        value: "1.50"
+      - key: GEMINI_OUTPUT_USD_PER_MILLION
+        value: "7.50"

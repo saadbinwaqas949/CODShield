@@ -1,4 +1,6 @@
 """Products, photos, AI chat inbox and the admin view, on a real PostgreSQL (PGlite)."""
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
 import deps
@@ -102,3 +104,17 @@ class ProductsAndAdminTests(DbTestCase):
     def test_health_check(self):
         r = self.client.get("/healthz")
         self.assertEqual(r.json(), {"ok": True, "database": "ok"})
+
+
+class MigrateTests(DbTestCase):
+    def test_migrate_builds_an_empty_database_and_is_repeatable(self):
+        import migrate
+        self.q("drop schema public cascade; create schema public; drop extension if exists vector")
+        self.q("drop type if exists order_status, risk_level cascade")
+        with patch("migrate.connect", lambda: self.conn):
+            self.assertEqual(migrate.main(), 0)
+            self.assertEqual(migrate.main(), 0)  # second run applies nothing
+        names = [r[0] for r in self.q("select filename from schema_migrations order by 1")]
+        self.assertEqual(names[0], "002_call_sessions.sql")
+        self.assertIn("008_seller_app.sql", names)
+        self.assertIsNotNone(self.q1("select to_regclass('public.billing_events')")[0])
