@@ -156,6 +156,37 @@ Meta API access and policy for pages [unknown]; Pakistani privacy and telecom ru
 7. **Never delete:** source code, tests, db/schema.sql or any SQL, migrations, requirements, README.md (update it instead), or this file. Never open or print `.env`.
 8. **Finish:** write one short `CLAUDE.md` that points to this file and the Rules section below. Re-run the tests, confirm they match the earlier result, and update `docs/FILE_MAP.md`.
 
+## 10b. Verification of Part B (Claude Code, 2026-11-29)
+
+Checked against the code and live database; research items re-checked by web search. **C** = confirmed, **W** = wrong, **U** = still unknown.
+
+**Section 2 (what exists)**
+- C: stack (Python, FastAPI, PostgreSQL 17 on Supabase, Pydantic events, worker); Gemini via Google's OpenAI-compatible endpoint, default model `gemini-3.6-flash` (`llm.py`); rule-based address cleaning and risk.
+- C: providers fake (default), browser, Twilio; browser and Twilio mock-tested only. Courier simulated (`"TCS (demo)"` in `orchestrator_dispatch`, `simulate_courier.py`).
+- C: web pages (customer chat, staff inbox/products/overview, browser-call page).
+- C: phones hashed with `HASH_SALT`, encrypted with Fernet `PHONE_ENC_KEY`.
+- C: event flow and status map exactly as listed; `set_status()` is the only writer of `orders.status`.
+- C: prices/stock read from locked rows; price change forces a new read-back; short stock rejects the whole cart.
+- C: risk bands (<0.35 low, <0.75 medium, else high); credibility constant 5; retries 3 attempts (10 s, 60 s).
+
+**Section 3 (blockers)**
+1. W: `db/schema.sql` exists (rebuilt from the live catalog 2026-11-25); a fresh database builds from it plus migrations.
+2. W: no doc mentions Nebius/NVIDIA any more (only the old folder name did; removed).
+3. C: browser and Twilio untested live.
+4. C: `HASH_SALT` falls back to `"codshield-salt-"` in `gateway.py` and `address_clean.py`, and the live `.env` did not set it, so live hashes used the fallback.
+5. W: every test runs under `python -m unittest` (60 passed); no pytest-style tests remain.
+6. Answered from code: no confirmation timeout exists (an order can wait in `awaiting_confirmation` forever); `needs_human` comes from call outcomes `no_answer`/`unclear`; phone flag = 2+ refused/returned (unreachable counts as returned); idempotency by `events.idempotency_key` plus `set_status` refusing repeated moves; the database does not enforce status moves (app only); no key rotation exists.
+
+**Section 4 (research)**
+- C (partly): Shopify COD confirmation apps are cheap: Confirmify $9.99/mo, OrderX $2.99/mo + $0.01/message, Sazsol $19.99/mo, Wasooli reconciliation $9.99/mo (apps.shopify.com, checked 2026-11-29).
+- W (stale): Indus Courier and Courifire now show "not currently available on the Shopify App Store" (checked 2026-11-29).
+- W: "no Pakistan-focused Urdu order desk for social sellers". At least six exist: AIWhatBot (PKR 2,000–4,999/mo, aiwhatbot.com), ShopTalk AI (free–Rs 10,000/mo, shoptalkai.app/pricing), Tijarat AI, Conversiq (PKR 20,000 setup), TecVeQ (from PKR 15,000), MTDigitals. All are WhatsApp-API bots; no traction data found.
+- U: WhatsApp Pakistan rates. Third-party sources agree on $0.0473 marketing; utility/authentication is $0.0150 or $0.0100 depending on source; 1,000 free service messages/month mentioned. Meta's own rate card not read.
+- U: Messenger/Instagram message pricing; Meta docs describe the 24-hour window but list no per-message fee.
+- U (not re-checked): PostEx 3.5–4% and NBFC status, GoKwik figures, IBA survey, Uplift AI. PostEx merchant counts conflict: 8,000 (Business Recorder, 2022) vs 15,000–25,000 (unverified third-party pages).
+- Added: COD return-to-origin rates are mostly quoted at 20–35%; the only measured figure found is 27.5% across 11,193 parcels from 5 stores (kaarobarapp.com/research, vendor data, small sample).
+- Added: Pakistan still has no enacted personal data protection law as of late 2026 (Dawn, Express Tribune); PECA applies. Not legal advice.
+
 ## 11. Rules
 - Code is truth. Do not invent tables, columns, function names, test results, market numbers or live-integration status.
 - Mark every number as fact (with URL and date), estimate, or guess.
