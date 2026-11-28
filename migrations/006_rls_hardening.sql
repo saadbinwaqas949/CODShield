@@ -1,8 +1,9 @@
 -- The app connects as the table owner and never uses Supabase's public API.
 -- Row security with no policies hides tables from the API roles; two tables
 -- were missing it, so their rows were readable with the public anon key.
-ALTER TABLE call_sessions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY;
+-- (schema_migrations is created by migrate.py, so it may not exist when run by hand.)
+ALTER TABLE IF EXISTS call_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS schema_migrations ENABLE ROW LEVEL SECURITY;
 
 -- On Supabase, also drop the API roles' table grants, now and for future tables.
 -- Plain PostgreSQL (tests, local runs) has no such roles, so this is skipped there.

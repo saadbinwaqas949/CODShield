@@ -1,8 +1,10 @@
-psycopg2-binary
-python-dotenv
-openai
-pydantic
-streamlit
-fastapi
-httpx
-cryptography
+# Exact versions from the working .venv (Python 3.14, 2026-11-29).
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn==0.55.0
+pydantic==2.14.4
+psycopg2-binary==2.9.13
+python-dotenv==1.2.4
+openai==3.60.0
+httpx==0.29.0
+cryptography==50.0.2

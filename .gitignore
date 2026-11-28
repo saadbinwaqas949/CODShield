@@ -57,3 +57,6 @@ uploads/**
 
 # uv-created virtual environment named uv
 uv/
+
+# Node packages for the local test database (tools/pglite); restored with npm ci.
+node_modules/
