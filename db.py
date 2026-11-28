@@ -39,6 +39,46 @@ class _Lease:
             _single_lock.release()
 
 
+# Web requests reuse a few open connections instead of dialing the database each
+# time (a new connection to Supabase costs several round trips). DB_POOL_MAX=0 turns it off.
+_pool = None
+_pool_lock = threading.Lock()
+_slots = None  # waits for a free connection instead of failing when all are busy
+
+
+class _Pooled(_Lease):
+    def __init__(self, conn, pool):
+        self._conn = conn
+        self._open = True
+        self._pool = pool
+
+    def close(self):
+        if not self._open:
+            return
+        self._open = False
+        broken = bool(self._conn.closed)
+        if not broken and self._conn.status != psycopg2.extensions.STATUS_READY:
+            try:
+                self._conn.rollback()
+            except psycopg2.Error:
+                broken = True
+        try:
+            self._pool.putconn(self._conn, close=broken)
+        finally:
+            _slots.release()
+
+
+def _get_pool():
+    global _pool, _slots
+    with _pool_lock:
+        if _pool is None:
+            from psycopg2.pool import ThreadedConnectionPool
+            size = int(os.getenv("DB_POOL_MAX", "8"))
+            _pool = ThreadedConnectionPool(0, size, os.environ["DATABASE_URL"])
+            _slots = threading.BoundedSemaphore(size)
+        return _pool
+
+
 # Open the configured PostgreSQL connection.
 def connect():
     if os.getenv("DB_SINGLE_CONNECTION") == "1":
@@ -51,6 +91,19 @@ def connect():
             _single_lock.release()
             raise
         return _Lease(_single)
+    if int(os.getenv("DB_POOL_MAX", "8")) > 0:
+        pool = _get_pool()
+        if not _slots.acquire(timeout=20):
+            raise psycopg2.OperationalError("all database connections are busy")
+        try:
+            conn = pool.getconn()
+            if conn.closed:
+                pool.putconn(conn, close=True)
+                conn = pool.getconn()
+        except Exception:
+            _slots.release()
+            raise
+        return _Pooled(conn, pool)
     return psycopg2.connect(os.environ["DATABASE_URL"])
 
 
