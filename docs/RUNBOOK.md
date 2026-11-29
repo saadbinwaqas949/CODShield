@@ -17,11 +17,17 @@
 3. Copy `.env.example` to `.env` and fill the required values (it shows how to generate each secret).
 4. `.venv\Scripts\python migrate.py` (on an empty database it applies `db/schema.sql` first).
 
-## Deploy (Render, once the owner has an account)
-1. New Blueprint from the GitHub repo; Render reads `render.yaml`.
-2. Set the secret values (`DATABASE_URL`, `HASH_SALT`, `PHONE_ENC_KEY`, `ADMIN_ACCESS_TOKEN`, `GEMINI_API_KEY`, `PUBLIC_BASE_URL`).
-3. The container runs `migrate.py` and then `run.py`. Health check: `/healthz` returns `{"ok": true, "database": "ok"}`.
-4. After deploy: open `/`, sign up a test shop with your own number, place one order on its shop link, ship it, then delete nothing (it is your own data).
+## Deploy (Render)
+GitHub's `image` job builds the same image on every push and runs a seller from sign-up to delivered inside it, so a deploy that fails there would have failed on Render too.
+1. Sign in at dashboard.render.com (sign up with GitHub is simplest). **New → Blueprint**, connect GitHub, pick `saadbinwaqas949/CODShield`. Render reads `render.yaml`: one free web service `codshield` in Singapore.
+2. Render asks for five values. Copy each from your local `.env` (same names): `DATABASE_URL`, `HASH_SALT`, `PHONE_ENC_KEY`, `ADMIN_ACCESS_TOKEN`, `GEMINI_API_KEY`. `HASH_SALT` and `PHONE_ENC_KEY` must be the exact `.env` values, or existing customer data stops matching. Render asks only this once; later changes go in the service's **Environment** tab.
+3. **Apply.** The first build takes a few minutes. The container runs `migrate.py`, then `run.py`. Render deploys later commits only after the GitHub tests pass (`autoDeployTrigger: checksPass`).
+4. Check: `https://<service>.onrender.com/healthz` returns `{"ok":true,"database":"ok"}`. Links use that address until you set `PUBLIC_BASE_URL` (own domain).
+5. Proxy check (once): the rate limits must see the real caller, not an address a caller makes up. Run from PowerShell with your admin token:
+   `curl.exe -s -H "X-Admin-Token: <token>" -H "X-Forwarded-For: 203.0.113.7" "https://<service>.onrender.com/api/admin/request-check?probe=203.0.113.7"`
+   Good: `"rate_limit_uses_probe":false`. Then run it without the `X-Forwarded-For` header: `forwarded_for_entries` is the number of proxies; set `TRUSTED_PROXY_HOPS` to it if it is not 1.
+6. After deploy: open `/`, sign up a test shop with your own number, place one order on its shop link, ship it. It is your own data; nothing needs deleting.
+- Free plan: the service sleeps after 15 minutes without visitors and takes about a minute to wake (a customer opening a link waits that long). A paid instance stays awake.
 
 ## Database (Supabase)
 - New migration: add `migrations/NNN_name.sql` (idempotent: `IF NOT EXISTS`), test it on PGlite (the test harness applies every migration), then run `migrate.py` against Supabase.

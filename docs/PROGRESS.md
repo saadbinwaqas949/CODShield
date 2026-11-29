@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what changed, how it was checked.
 
+## 2026-11-29: Ready for Render
+- **Rate limits behind a proxy:** the limiter used the left-most `X-Forwarded-For` entry, which any caller can make up, so the shop-order and sign-up limits could be skipped by sending a new fake address each time. It now trusts only the entries proxies appended (`TRUSTED_PROXY_HOPS`, default 1). Render's docs do not say how their proxy writes the header, so `/api/admin/request-check` checks it once after deploy (positions only, no addresses).
+- **Links on Render** default to the service's own address (`RENDER_EXTERNAL_URL`); the session cookie is always `Secure` on an https site.
+- **`render.yaml`:** it still forced `gemini-3.6-flash` (the overloaded model) and that model's cost rates; now the code's Flash-Lite default runs, with Flash-Lite's paid price ($0.30 in / $2.50 out per million tokens, Google's pricing page on 2026-11-29). Deploys wait for the GitHub tests (`autoDeployTrigger: checksPass`). `PUBLIC_BASE_URL` is no longer asked for.
+- **Dockerfile:** its own health check called port 8000 while Render runs the app on 10000; it now follows `PORT`.
+- **CI `image` job:** builds the production image, runs it on `PORT=10000` against an empty PostgreSQL 17, checks the pages and `/healthz`, and walks a seller from sign-up to delivered inside the container.
+- Checked: 98 offline tests pass locally (7 new in `tests/test_deploy.py`). The Supabase address in `.env` is the session pooler (IPv4), which Render can reach.
+
 ## 2026-11-29: Supabase migrated to the seller app
 - Backup before the change: `C:\Users\Saad\Desktop\CODShield_backups\supabase_public_tables_2026-11-29_before_008.json` (outside the repo; demo data only: 1 seller, 7 orders).
 - Checked first: no duplicate `(order, attempt)` rows in `confirmation_calls` (the new unique index would have failed); no queued or failed events.

@@ -2,7 +2,8 @@
 
 One line each; the app works without them (fake, sandbox or manual modes cover the gap).
 
-- [ ] **Deploy:** create (or give access to) a Render account, connect the GitHub repo, set the secrets listed in `render.yaml` (copy from `.env`), and set `PUBLIC_BASE_URL` to the site address. Links shared with customers use that address.
+- [ ] **Deploy:** sign in to Render, New → Blueprint from the GitHub repo, paste the five values from `.env` that Render asks for (steps in `docs/RUNBOOK.md`, "Deploy"). Only you can type those secrets in.
+- [ ] **Render plan:** the free instance sleeps after 15 idle minutes and takes about a minute to wake; switch to a paid instance before real sellers rely on it (your money, your call).
 - [ ] **Domain:** buy a short domain for shop links (for example a `.pk` name); point it at Render.
 - [ ] **Admin token:** `ADMIN_ACCESS_TOKEN` is in your local `.env`; keep it private and use it at `/admin`.
 - [ ] **Back up `.env` secrets** (`PHONE_ENC_KEY`, `HASH_SALT`) in a password manager. Losing `PHONE_ENC_KEY` makes saved customer numbers unreadable; changing `HASH_SALT` breaks customer matching.
@@ -13,5 +14,5 @@ One line each; the app works without them (fake, sandbox or manual modes cover t
 - [ ] **PostEx:** open a PostEx merchant account, get the API token and their official create-order field list; then the adapter can be finished and tested with one real parcel.
 - [ ] **Twilio (optional):** only if sellers ask for automatic calls. Needs a paid account and a test with your own phone first.
 - [ ] **Lawyer:** (1) sharing a customer's return history between sellers; (2) storing customer phones and addresses for sellers (PECA; Pakistan's data-protection bill status); (3) terms of service and privacy notice before the first paying seller. Not legal advice from us.
-- [ ] **Gemini billing:** watch AI cost per shipped order in `/admin` (needs `GEMINI_INPUT_USD_PER_MILLION` / `GEMINI_OUTPUT_USD_PER_MILLION` set to Google's current Flash-Lite prices); kill criterion is above Rs 5 per shipped order.
+- [ ] **Gemini billing:** watch AI cost per shipped order in `/admin` (`render.yaml` sets Flash-Lite's paid price as read on 2026-11-29: $0.30 in / $2.50 out per million tokens; recheck it when Google changes prices); kill criterion is above Rs 5 per shipped order.
 - [ ] **Supabase plan:** check the free tier's current limits on supabase.com/pricing (inactive free projects can be paused; database size is capped). Product photos are stored in the database (the app shrinks them to about 50–150 KB each). Upgrade before real traffic.

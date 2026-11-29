@@ -26,8 +26,10 @@
 | **Voice-note** product import | Code path is the same as photo import (Gemini audio). Never run with real audio. Browser recordings are `audio/webm` or `audio/ogg`; whether Gemini accepts webm is unverified |
 | Twilio confirmation calls (`confirm_method = call`) | Mock-tested only. Never dialed a real phone. Urdu voice quality unknown. Off unless all Twilio settings are present |
 | Browser "call" page (`/call/<token>`) | Older demo path, mock-tested only |
-| Docker image / Render deploy | `Dockerfile` and `render.yaml` written; **not built or deployed** (no Docker on the laptop, no Render account access) |
-| GitHub Actions CI | Workflow written and pushed; see the Actions tab for the first run |
+| Docker image | Built and run by GitHub's `image` job on each push (PORT=10000 like Render, empty PostgreSQL 17, seller walked from sign-up to delivered inside it). Not built on the laptop (no Docker there) |
+| Render deploy | `render.yaml` checked against Render's Blueprint docs; **not deployed** until the owner creates the Blueprint and types in the secrets |
+| Caller address behind Render's proxy | Assumed: the proxy appends to `X-Forwarded-For` (Render's docs do not say). Check once after deploy with `/api/admin/request-check` (`docs/RUNBOOK.md`) |
+| GitHub Actions CI | Runs the offline tests and the image job on every push |
 
 ## Sandboxed or simulated
 | Part | What it does |

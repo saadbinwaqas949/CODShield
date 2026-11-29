@@ -14,7 +14,7 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `.gitignore`, `.dockerignore` | Keep `.env`, venvs, caches and Node packages out of git and images |
 | `Dockerfile` | Production image: runs `migrate.py`, then `run.py` |
 | `render.yaml` | Render deployment blueprint (secrets set in the dashboard) |
-| `.github/workflows/tests.yml` | CI: runs the offline test suite with the PGlite database |
+| `.github/workflows/tests.yml` | CI: offline test suite (PGlite), then builds the production image and walks a seller through it on PostgreSQL 17 |
 | `.claude/launch.json` | Local preview config (`run.py --demo` on port 8765) |
 
 ## Application
@@ -25,7 +25,7 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `web_gateway.py` | FastAPI app: pages, `/healthz`, customer AI chat API, call webhooks; mounts the routers below |
 | `seller_api.py` | `/api/seller/*`: sign-up/login, settings, products and imports, orders (create, parse chat, send link, decide, ship, outcome), usage, results, inbox |
 | `public_api.py` | Shop order link API, confirmation link API, product photos (`/img/<id>`) |
-| `admin_api.py` | `/api/admin/overview`: every shop's usage, bill, link rates, AI cost; no customer data |
+| `admin_api.py` | `/api/admin/overview`: every shop's usage, bill, link rates, AI cost; no customer data. `/api/admin/request-check`: how proxy headers arrive (positions only) |
 | `auth.py` | PIN hashing (scrypt), lockout, session cookie, `current_seller` dependency |
 | `deps.py` | Per-request database connection and an in-memory rate limiter |
 | `orders_service.py` | Direct orders (shop link, paste, manual) from locked product rows; confirmation-link tokens; WhatsApp message and `wa.me` link |
@@ -92,6 +92,7 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `test_address_clean.py`, `test_actuarial_risk.py` | Address parser, city coverage, risk rules |
 | `test_sales_agent.py`, `test_sales_order_flow.py` | AI sales chat: read-back, stock, prices, handoff, images |
 | `test_web_gateway.py` | Pages and customer chat endpoints (fake database) |
+| `test_deploy.py` | Behind a proxy: caller address for rate limits, link address on Render, secure cookie, `/api/admin/request-check` |
 | `test_call_agent.py`, `test_call_providers.py`, `test_phone_crypto_twilio.py`, `test_worker_changed_address.py` | Confirmation dialogue, Twilio helpers, worker retries |
 | `addresses.csv` | Address samples |
 
