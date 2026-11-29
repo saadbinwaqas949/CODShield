@@ -27,3 +27,51 @@ jobs:
         run: npm ci
       - name: Run tests (offline; no secrets are used)
         run: python -m unittest -v
+
+  # Builds the production image and runs it the way Render does (PORT=10000) against an
+  # empty PostgreSQL 17 (Supabase's version), then walks a seller from sign-up to a
+  # delivered order inside the container. Only throwaway CI values are used.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image
+        run: docker build -t codshield:ci .
+      - name: Start it like Render (empty database, PORT=10000)
+        run: |
+          docker run -d --name app --network host \
+            -e DATABASE_URL=postgresql://postgres:ci-only-password@127.0.0.1:5432/postgres \
+            -e HASH_SALT=ci-only-salt-0123456789abcdef \
+            -e PHONE_ENC_KEY="$(python3 -c 'import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" \
+            -e ADMIN_ACCESS_TOKEN=ci-only-admin-token \
+            -e COURIER_PROVIDER=sandbox \
+            -e PORT=10000 codshield:ci
+      - name: Health check, pages and the admin view
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:10000/healthz && break; sleep 2; done
+          curl -fsS http://127.0.0.1:10000/healthz | grep -q '"database":"ok"'
+          for p in / /app /admin /static/app.js; do
+            curl -fsS -o /dev/null -w "$p %{http_code}\n" "http://127.0.0.1:10000$p"
+          done
+          curl -fsS -H "X-Admin-Token: ci-only-admin-token" http://127.0.0.1:10000/api/admin/overview > /dev/null
+      - name: Seller from sign-up to delivered, inside the image
+        run: docker exec app python scripts/demo.py --base http://127.0.0.1:10000
+      - name: Docker's own health check passes on PORT=10000
+        run: |
+          for i in $(seq 1 40); do
+            s=$(docker inspect -f '{{.State.Health.Status}}' app); [ "$s" = healthy ] && break; sleep 3
+          done
+          echo "docker health: $s"; [ "$s" = healthy ]
+      - name: App log
+        if: always()
+        run: docker logs app

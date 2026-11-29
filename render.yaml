@@ -1,13 +1,19 @@
-# Render blueprint (https://render.com/docs/blueprint-spec). Not deployed yet:
-# needs the owner's Render account (docs/OWNER_TODO.md). Secrets are set in the
-# Render dashboard (sync: false), never in this file.
+# Render blueprint (https://render.com/docs/blueprint-spec).
+# Secrets are typed into the Render dashboard when the Blueprint is first created
+# (sync: false), never into this file. Copy them from your local .env: HASH_SALT and
+# PHONE_ENC_KEY must be the same values the Supabase data was written with.
 services:
   - type: web
     name: codshield
     runtime: docker
+    # free: sleeps after 15 minutes without visitors and takes about a minute to wake.
+    # A paid instance stays awake (owner's choice, docs/OWNER_TODO.md).
     plan: free
+    # Same region as the Supabase project (ap-southeast-1): each query is a round trip.
     region: singapore
     healthCheckPath: /healthz
+    # Deploy a commit only after the GitHub test workflow passes on it.
+    autoDeployTrigger: checksPass
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -19,11 +25,11 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: PUBLIC_BASE_URL
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.6-flash
+      # Links use the onrender.com address (RENDER_EXTERNAL_URL) until PUBLIC_BASE_URL
+      # is set in the dashboard for your own domain.
+      # Gemini 3.5 Flash-Lite standard paid tier, USD per million tokens, from
+      # aistudio.google.com/docs/pricing on 2026-11-29. Used only for the AI cost in /admin.
       - key: GEMINI_INPUT_USD_PER_MILLION
-        value: "1.50"
+        value: "0.30"
       - key: GEMINI_OUTPUT_USD_PER_MILLION
-        value: "7.50"
+        value: "2.50"
