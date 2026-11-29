@@ -17,7 +17,7 @@ from phone_crypto import decrypt_phone, encrypt_phone, normalize_phone_pk
 
 MAX_ITEM_QUANTITY = 20
 MAX_LINES = 20
-SOURCES = {"shop_link", "chat_link", "paste", "manual"}
+SOURCES = {"shop_link", "chat_link", "paste", "manual", "sheet"}
 
 
 class OrderError(ValueError):
@@ -161,6 +161,25 @@ def token_hash(token: str) -> str:
 
 def link_url(token: str) -> str:
     return f"{public_base_url()}/c/{token}"
+
+
+def _derived_token(label: bytes, value) -> str:
+    mac = hmac.new(hash_salt().encode(), label + UUID(str(value)).bytes, hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(mac[:24]).decode().rstrip("=")
+
+
+def track_token(order_id) -> str:
+    """Customer tracking page token (/t/<token>), derived like confirmation links."""
+    return _derived_token(b"track-page:", order_id)
+
+
+def track_url(order_id) -> str:
+    return f"{public_base_url()}/t/{track_token(order_id)}"
+
+
+def hook_token(integration_id) -> str:
+    """Secret part of a seller's courier webhook address."""
+    return _derived_token(b"courier-hook:", integration_id)
 
 
 def items_text(lines, language):
