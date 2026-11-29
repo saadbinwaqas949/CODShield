@@ -35,7 +35,17 @@ app = FastAPI(title="CODShield", docs_url=None, redoc_url=None, openapi_url=None
 app.include_router(seller_api.router)
 app.include_router(public_api.router)
 app.include_router(admin_api.router)
-app.mount("/static", StaticFiles(directory=Path(__file__).parent / "web" / "static"), name="static")
+class _FreshStatic(StaticFiles):
+    """Browsers re-check scripts and styles on every load (a cheap 304 when nothing
+    changed), so a page never runs with an older cached i18n.js or app.js after an update."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/static", _FreshStatic(directory=Path(__file__).parent / "web" / "static"), name="static")
 CALL_PAGE = Path(__file__).parent / "web" / "call.html"
 RATE_WINDOW_SECONDS = 60
 RATE_LIMIT = 10

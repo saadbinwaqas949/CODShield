@@ -74,6 +74,11 @@ class RequestCheckTests(unittest.TestCase):
     def tearDown(self):
         self.client.close()
 
+    def test_scripts_are_rechecked_so_updates_reach_browsers(self):
+        for path in ("/static/i18n.js", "/static/app.js", "/static/base.css"):
+            r = self.client.get(path)
+            self.assertEqual((r.status_code, r.headers.get("cache-control")), (200, "no-cache"), path)
+
     def test_needs_the_admin_token(self):
         self.assertEqual(self.client.get("/api/admin/request-check").status_code, 401)
 
