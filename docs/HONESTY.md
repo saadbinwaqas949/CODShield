@@ -27,7 +27,9 @@
 | Twilio confirmation calls (`confirm_method = call`) | Mock-tested only. Never dialed a real phone. Urdu voice quality unknown. Off unless all Twilio settings are present |
 | Browser "call" page (`/call/<token>`) | Older demo path, mock-tested only |
 | Docker image | Built and run by GitHub's `image` job on each push (PORT=10000 like Render, empty PostgreSQL 17, seller walked from sign-up to delivered inside it). Not built on the laptop (no Docker there) |
-| Render deploy | `render.yaml` checked against Render's Blueprint docs; **not deployed** until the owner creates the Blueprint and types in the secrets |
+| Render deploy | `render.yaml` checked against Render's Blueprint docs; **not deployed**. On 2026-11-29 Render asked for a card even for the free plan, and the owner chose to stay local |
+| Back4app Containers (free, no card) | Tried 2026-11-29: built from GitHub, reached Supabase, used 69 MB. Not usable: the free address "will be live for 60 minutes" (Back4app's dashboard), and each database query took about 460 ms (app in the US, database in Singapore) |
+| Other no-card hosts | Checked on their own pages, not tried: Koyeb and Northflank need a card; Zeabur's free services sleep and its region and domain rules are unclear; Leapcell's free tier cannot keep a background worker running |
 | Caller address behind Render's proxy | Assumed: the proxy appends to `X-Forwarded-For` (Render's docs do not say). Check once after deploy with `/api/admin/request-check` (`docs/RUNBOOK.md`) |
 | GitHub Actions CI | Runs the offline tests and the image job on every push |
 

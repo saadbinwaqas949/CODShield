@@ -2,7 +2,8 @@
 
 One line each; the app works without them (fake, sandbox or manual modes cover the gap).
 
-- [ ] **Deploy:** sign in to Render, New → Blueprint from the GitHub repo, paste the five values from `.env` that Render asks for (steps in `docs/RUNBOOK.md`, "Deploy"). Only you can type those secrets in.
+- [ ] **Hosting (local for now, your call on 2026-11-29):** Render's free plan needs a card on the account (a $1 check Render says it does not charge). With a card, follow `docs/RUNBOOK.md` "Deploy": paste the five values from `.env`. No-card hosts did not work (`docs/HONESTY.md`).
+- [ ] **Back4app test app:** delete the `CODShield` app in your Back4app account (Containers → app → Settings). Its free address already expired, but the container may still be running against Supabase.
 - [ ] **Render plan:** the free instance sleeps after 15 idle minutes and takes about a minute to wake; switch to a paid instance before real sellers rely on it (your money, your call).
 - [ ] **Domain:** buy a short domain for shop links (for example a `.pk` name); point it at Render.
 - [ ] **Admin token:** `ADMIN_ACCESS_TOKEN` is in your local `.env`; keep it private and use it at `/admin`.

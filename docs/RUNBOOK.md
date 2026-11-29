@@ -18,6 +18,8 @@
 4. `.venv\Scripts\python migrate.py` (on an empty database it applies `db/schema.sql` first).
 
 ## Deploy (Render)
+**Status (2026-11-29): not deployed; the owner chose to run it locally for now.** Render's dashboard asked for a card even for the free plan (Blueprint and plain web service both); Render says the $1 check is not charged. No-card hosts tried or checked did not fit (see `docs/HONESTY.md`). The steps below work once a card is on the Render account.
+
 GitHub's `image` job builds the same image on every push and runs a seller from sign-up to delivered inside it, so a deploy that fails there would have failed on Render too.
 1. Sign in at dashboard.render.com (sign up with GitHub is simplest). **New → Blueprint**, connect GitHub, pick `saadbinwaqas949/CODShield`. Render reads `render.yaml`: one free web service `codshield` in Singapore.
 2. Render asks for five values. Copy each from your local `.env` (same names): `DATABASE_URL`, `HASH_SALT`, `PHONE_ENC_KEY`, `ADMIN_ACCESS_TOKEN`, `GEMINI_API_KEY`. `HASH_SALT` and `PHONE_ENC_KEY` must be the exact `.env` values, or existing customer data stops matching. Render asks only this once; later changes go in the service's **Environment** tab.

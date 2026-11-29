@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, how it was checked.
 
+## 2026-11-29: Simple English as a third language; staying local
+- **English:** every page (seller app, shop, confirmation link, AI chat, landing) now has Roman Urdu, Urdu and simple English. A language picker replaces the old two-way button. A seller's language (`migrations/009_english.sql`) sets the default for their app, their shop and confirmation pages, and the WhatsApp confirmation message; customers can switch on any page. The AI chat page, which had fixed two-language labels, now uses the same strings. Risk reasons are shown in plain English too.
+- **Stale scripts:** the browser kept an old cached `i18n.js` and the landing page went blank. Static files are now always re-checked with the server (`Cache-Control: no-cache`, a cheap 304 when unchanged), and a missing language table no longer crashes a page.
+- **Hosting:** not deployed, the owner's choice for now. Render asked for a card even for the free plan. Back4app's free plan ran the app (69 MB, reached Supabase) but its address expires after 60 minutes and each query took about 460 ms from the US; details in `docs/HONESTY.md`.
+- Checked: 102 offline tests (new: `tests/test_i18n.py` runs every page's strings in Node; an English shop end to end in `tests/test_seller_flow.py`; static caching). In the browser at 375×812: landing, sign-up, orders, risk reasons, Settings, shop, confirmation page (English and Urdu right to left) and AI chat.
+
 ## 2026-11-29: Ready for Render
 - **Rate limits behind a proxy:** the limiter used the left-most `X-Forwarded-For` entry, which any caller can make up, so the shop-order and sign-up limits could be skipped by sending a new fake address each time. It now trusts only the entries proxies appended (`TRUSTED_PROXY_HOPS`, default 1). Render's docs do not say how their proxy writes the header, so `/api/admin/request-check` checks it once after deploy (positions only, no addresses).
 - **Links on Render** default to the service's own address (`RENDER_EXTERNAL_URL`); the session cookie is always `Secure` on an https site.

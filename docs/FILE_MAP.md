@@ -55,11 +55,11 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `app.html`, `static/app.js` | Seller app (single page, hash routes) |
 | `shop.html`, `static/shop.js` | Customer order page for one shop |
 | `confirm.html` | Customer confirmation link page |
-| `chat.html` | Customer AI chat on a shop's chat link |
+| `chat.html` | Customer AI chat on a shop's chat link (three languages) |
 | `admin.html` | Admin view |
 | `call.html` | Older browser confirmation-call page |
 | `static/base.css` | Shared styles (mobile first, right-to-left aware) |
-| `static/i18n.js` | Urdu and Roman Urdu strings; risk reasons in both |
+| `static/i18n.js` | Roman Urdu, Urdu and simple English strings, risk reasons in all three, and the language picker |
 | `static/util.js` | Fetch wrapper, escaping, money, toasts, image shrinking |
 
 ## Database
@@ -68,6 +68,7 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `db/schema.sql` | Base tables (applied automatically by `migrate.py` on an empty database) |
 | `migrations/002`–`007` | Call sessions, address flags, event retries, product details and handoff, row security, drop unused vector column |
 | `migrations/008_seller_app.sql` | Seller sign-in and settings, sessions, product `active`, customer call opt-out, confirmation links, courier fields, billing meter, product photos, AI cost per seller |
+| `migrations/009_english.sql` | Sellers may choose English (`language` = `en`) |
 | `migrate.py` | Applies unapplied migrations and records them in `schema_migrations` |
 
 ## Scripts
@@ -89,6 +90,7 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `test_seller_flow.py` | End to end: sign-up → products → shop order → risk → link → ship → delivered; tenancy, lockout, prices, stock, paste chat, demo script |
 | `test_products_admin.py` | Products and photos, AI-off import, settings, inbox, admin view, health check, `migrate.py` on an empty database |
 | `test_importers.py` | Product list and chat parsers, AI guard rails, model fallback |
+| `test_i18n.py` | Runs the page scripts in Node: every string exists in Roman Urdu, Urdu and English |
 | `test_address_clean.py`, `test_actuarial_risk.py` | Address parser, city coverage, risk rules |
 | `test_sales_agent.py`, `test_sales_order_flow.py` | AI sales chat: read-back, stock, prices, handoff, images |
 | `test_web_gateway.py` | Pages and customer chat endpoints (fake database) |
