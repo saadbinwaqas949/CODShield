@@ -1,0 +1,13 @@
+{
+ "source": "Shape from community clients (reads status, track_number, slip_link); values made up",
+ "match": {
+  "method": "POST",
+  "path": "/bookPacket/format/json"
+ },
+ "json": {
+  "status": 1,
+  "error": 0,
+  "track_number": "LE{{tracking}}",
+  "slip_link": "https://leopards.fake.invalid/slip/LE{{tracking}}"
+ }
+}

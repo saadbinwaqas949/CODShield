@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6b4f">
+<meta name="robots" content="noindex">
+<title>Payment</title>
+<link rel="stylesheet" href="/static/base.css">
+</head>
+<body>
+<header class="top"><div class="inner">
+  <div class="title">CODShield</div>
+  <select class="lang" id="lang" aria-label="Language"></select>
+</div></header>
+<main class="wrap" id="view"></main>
+<script src="/static/i18n.js"></script>
+<script>
+(function () {
+  window.I18N.extend({
+    roman: {
+      pd_paid: "Payment mil gayi. Shukriya!", pd_failed: "Payment nahi ho saki.", pd_cancelled: "Payment cancel kar di gayi.",
+      pd_pending: "Payment check ho rahi hai. Ek minute baad dobara dekhein.", pd_back_app: "App par wapas jayein", pd_close: "Yeh page band kar sakte hain.",
+    },
+    ur: {
+      pd_paid: "ادائیگی مل گئی۔ شکریہ!", pd_failed: "ادائیگی نہیں ہو سکی۔", pd_cancelled: "ادائیگی منسوخ کر دی گئی۔",
+      pd_pending: "ادائیگی چیک ہو رہی ہے۔ ایک منٹ بعد دوبارہ دیکھیں۔", pd_back_app: "ایپ پر واپس جائیں", pd_close: "یہ صفحہ بند کر سکتے ہیں۔",
+    },
+    en: {
+      pd_paid: "Payment received. Thank you!", pd_failed: "The payment did not go through.", pd_cancelled: "The payment was cancelled.",
+      pd_pending: "The payment is being checked. Look again in a minute.", pd_back_app: "Back to the app", pd_close: "You can close this page.",
+    },
+  });
+  const q = new URLSearchParams(location.search);
+  const result = ["paid", "failed", "cancelled", "pending"].includes(q.get("r")) ? q.get("r") : "pending";
+  const icon = { paid: "✅", failed: "⚠️", cancelled: "👋", pending: "⏳" }[result];
+  function draw() {
+    window.I18N.apply(window.I18N.lang);
+    const t = window.I18N.t;
+    const back = q.get("k") === "bill" ? `<a class="btn" href="/app#/usage">${t("pd_back_app")}</a>` : `<p class="muted">${t("pd_close")}</p>`;
+    document.getElementById("view").innerHTML = `<div class="card stack center"><div style="font-size:3rem">${icon}</div>
+      <h1>${t("pd_" + result)}</h1>${back}</div>`;
+  }
+  window.I18N.picker(document.getElementById("lang"), draw);
+  window.I18N.init("roman");
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+ "source": "battery-hub PR #15 (reads details.tracking_history[] status/status_reason/timestamp); status words made up",
+ "match": {
+  "method": "GET",
+  "path": "/shipment/track"
+ },
+ "sequence": [
+  {
+   "json": {
+    "status": 0,
+    "details": {
+     "tracking_history": [
+      {
+       "status": "Arrived at Origin Facility",
+       "status_reason": null,
+       "timestamp": 1764390000
+      }
+     ]
+    }
+   }
+  },
+  {
+   "json": {
+    "status": 0,
+    "details": {
+     "tracking_history": [
+      {
+       "status": "Delivered",
+       "status_reason": null,
+       "timestamp": 1764480000
+      },
+      {
+       "status": "Arrived at Origin Facility",
+       "status_reason": null,
+       "timestamp": 1764390000
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

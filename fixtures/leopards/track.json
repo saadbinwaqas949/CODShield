@@ -1,0 +1,31 @@
+{
+ "source": "Shape from community clients (reads status, packet_list); booked_packet_status key and the status words are made up (Leopards' list is not public)",
+ "match": {
+  "method": "POST",
+  "path": "/trackBookedPacket/format/json"
+ },
+ "sequence": [
+  {
+   "json": {
+    "status": 1,
+    "error": 0,
+    "packet_list": [
+     {
+      "booked_packet_status": "Arrived at Station"
+     }
+    ]
+   }
+  },
+  {
+   "json": {
+    "status": 1,
+    "error": 0,
+    "packet_list": [
+     {
+      "booked_packet_status": "Delivered"
+     }
+    ]
+   }
+  }
+ ]
+}

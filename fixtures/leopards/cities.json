@@ -1,0 +1,45 @@
+{
+ "source": "Shape from community clients (developifynet/leopardscod-php reads status, city_list); the id/name keys and values are made up",
+ "match": {
+  "method": "POST",
+  "path": "/getAllCities/format/json"
+ },
+ "json": {
+  "status": 1,
+  "error": 0,
+  "city_list": [
+   {
+    "id": 789,
+    "name": "Lahore"
+   },
+   {
+    "id": 475,
+    "name": "Karachi"
+   },
+   {
+    "id": 3,
+    "name": "Islamabad"
+   },
+   {
+    "id": 4,
+    "name": "Rawalpindi"
+   },
+   {
+    "id": 5,
+    "name": "Faisalabad"
+   },
+   {
+    "id": 6,
+    "name": "Multan"
+   },
+   {
+    "id": 7,
+    "name": "Peshawar"
+   },
+   {
+    "id": 8,
+    "name": "Quetta"
+   }
+  ]
+ }
+}

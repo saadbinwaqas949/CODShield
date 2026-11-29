@@ -1,0 +1,4 @@
+{
+ "source": "safepay-docs.netlify.app express-checkout: GET /reporter/api/v1/payments/{tracker}, data.tracker.state TRACKER_ENDED means paid",
+ "json": {"data": {"tracker": {"token": "", "state": "TRACKER_ENDED"}}}
+}

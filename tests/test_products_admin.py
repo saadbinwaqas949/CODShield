@@ -61,7 +61,9 @@ class ProductsAndAdminTests(DbTestCase):
         me = self.client.get("/api/seller/me").json()
         self.assertEqual((me["language"], me["confirm_method"], me["baseline_return_pct"], me["return_cost_rs"]),
                          ("ur", "none", 22.5, 380))
-        self.assertEqual(self.client.put("/api/seller/settings", json={"courier": "tcs"}).status_code, 422)
+        self.assertEqual(self.client.put("/api/seller/settings", json={"courier": "dhl"}).status_code, 422)
+        no_account = self.client.put("/api/seller/settings", json={"courier": "tcs"})
+        self.assertEqual((no_account.status_code, no_account.json()["detail"]), (409, "courier_account_missing"))
         self.assertEqual(self.client.put("/api/seller/settings", json={"baseline_return_pct": 140}).status_code, 422)
 
     def test_ai_chat_handoff_reaches_the_sellers_inbox_only(self):

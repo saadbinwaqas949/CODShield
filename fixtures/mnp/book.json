@@ -1,0 +1,13 @@
+{
+ "source": "hammadmajid/mulphilog README example (orderReferenceId, message); values made up",
+ "match": {
+  "method": "POST",
+  "path": "/mycodapi/api/Booking/InsertBookingData"
+ },
+ "json": [
+  {
+   "message": "Booking Successful",
+   "orderReferenceId": "{{tracking}}"
+  }
+ ]
+}

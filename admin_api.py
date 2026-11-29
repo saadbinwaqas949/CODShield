@@ -3,7 +3,11 @@ AI cost. No customer names, phones or addresses are returned."""
 import os
 import secrets
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from pydantic import BaseModel, Field
 
 import billing
 from config import admin_token
@@ -78,6 +82,17 @@ def overview(conn=Depends(get_db)):
         cur.execute("select count(*) from events where processed_at is null")
         queued = cur.fetchone()[0]
         active_7d = sum(1 for s in sellers if s["last_seen_at"] and s["last_seen_at"] >= _days_ago(7))
+        import prepaid
+        cur.execute("select provider, mode, count(*) from seller_integrations group by 1,2 order by 1,2")
+        integrations = [{"provider": p, "mode": m, "accounts": n} for p, m, n in cur.fetchall()]
+        cur.execute("select count(*) filter (where next_poll_at is not null), count(*) filter (where poll_failures > 0), "
+                    "count(*) filter (where courier_code is not null and next_poll_at is null and last_poll_error is not null) "
+                    "from deliveries")
+        polling, poll_failing, poll_stopped = cur.fetchone()
+        cur.execute("select status, count(*) from sms_messages group by 1")
+        sms_counts = dict(cur.fetchall())
+        cur.execute("select count(*) from bill_payments where status='submitted'")
+        bills_to_review = cur.fetchone()[0]
         return {
             "totals": {
                 "sellers": len(sellers), "active_7d": active_7d,
@@ -92,6 +107,9 @@ def overview(conn=Depends(get_db)):
             },
             "ai_cost_configured": _usd(0, 0) is not None,
             "sellers": sellers, "failed_events": failed,
+            "integrations": integrations, "prepaid": prepaid.stats(cur),
+            "courier_polling": {"waiting": polling, "failing": poll_failing, "stopped": poll_stopped},
+            "sms": sms_counts, "bills_to_review": bills_to_review,
         }
     finally:
         cur.close()
@@ -122,3 +140,52 @@ def request_check(request: Request, probe: str = ""):
         "proxy_headers_present": [h for h in _PROXY_HEADERS if h in request.headers],
         "scheme_seen": request.url.scheme,
     }
+
+
+# ---------- bill payments (manual screenshots need a person to check them) ----------
+@router.get("/payments", dependencies=[Depends(require_admin)])
+def payments_list(conn=Depends(get_db)):
+    cur = conn.cursor()
+    try:
+        cur.execute("select b.id,s.name,b.month,b.amount_rs,b.method,b.mode,b.status,b.reference,b.proof_id,"
+                    "b.review_note,b.created_at from bill_payments b join sellers s on s.id=b.seller_id "
+                    "order by (b.status='submitted') desc, b.created_at desc limit 200")
+        return {"payments": [{"id": str(r[0]), "shop": r[1], "month": r[2], "amount_rs": r[3], "method": r[4],
+                              "mode": r[5], "status": r[6], "reference": r[7], "has_proof": r[8] is not None,
+                              "note": r[9], "created_at": r[10].isoformat()} for r in cur.fetchall()]}
+    finally:
+        cur.close()
+
+
+@router.get("/payments/{payment_id}/proof", dependencies=[Depends(require_admin)])
+def payment_proof(payment_id: UUID, conn=Depends(get_db)):
+    cur = conn.cursor()
+    try:
+        cur.execute("select pr.content_type, pr.data from bill_payments b join payment_proofs pr on pr.id=b.proof_id "
+                    "where b.id=%s", (payment_id,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="not_found")
+        return Response(bytes(row[1]), media_type=row[0], headers={"Cache-Control": "private, no-store"})
+    finally:
+        cur.close()
+
+
+class ReviewIn(BaseModel):
+    decision: Literal["approve", "reject"]
+    note: str = Field(default="", max_length=200)
+
+
+@router.post("/payments/{payment_id}", dependencies=[Depends(require_admin)])
+def payment_review(payment_id: UUID, payload: ReviewIn, conn=Depends(get_db)):
+    import billpay
+    cur = conn.cursor()
+    try:
+        try:
+            status = billpay.review(cur, payment_id, payload.decision, payload.note)
+        except billpay.BillError as exc:
+            raise HTTPException(status_code=409 if exc.code != "not_found" else 404, detail=exc.code)
+        conn.commit()
+        return {"ok": True, "status": status}
+    finally:
+        cur.close()

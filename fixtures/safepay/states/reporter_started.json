@@ -1,0 +1,4 @@
+{
+ "source": "safepay-docs.netlify.app concepts/tracker: a tracker that has not finished stays TRACKER_STARTED",
+ "json": {"data": {"tracker": {"token": "", "state": "TRACKER_STARTED"}}}
+}

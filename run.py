@@ -77,6 +77,11 @@ def main():
         if not args.ai:
             os.environ["AI_PROVIDER"] = "fake"
         os.environ.setdefault("PUBLIC_BASE_URL", f"http://{args.host}:{args.port}")
+        # Demo: every integration in fake mode, with quick courier polls so tracking moves.
+        for key, value in {"BILL_PAYMENTS": "on", "BILL_PAY_TO": "Easypaisa 0300 0000000 (CODShield demo, not real)",
+                           "JAZZCASH_MODE": "fake", "SAFEPAY_MODE": "fake", "SMS_MODE": "fake", "SHEETS_MODE": "fake",
+                           "COURIER_FIRST_POLL_MINUTES": "1", "COURIER_POLL_MINUTES": "1", "WORKER_TICK_SECONDS": "15"}.items():
+            os.environ.setdefault(key, value)
         demo_db = start_demo_database()
 
     import config

@@ -1,0 +1,8 @@
+{
+ "source": "battery-hub PR #15 (air_waybill, type=1 means PDF); stand-in PDF",
+ "match": {
+  "method": "GET",
+  "path": "/shipment/air_waybill"
+ },
+ "pdf": "Trax airway bill (fake mode)"
+}

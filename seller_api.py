@@ -182,8 +182,8 @@ class SettingsIn(BaseModel):
     shop_name: str | None = Field(default=None, min_length=2, max_length=80)
     language: Literal["ur", "roman", "en"] | None = None
     confirm_method: Literal["link", "call", "none"] | None = None
-    # PostEx is not offered until its booking fields are verified (couriers/postex.py).
-    courier: Literal["manual"] | None = None
+    # API couriers need the seller's saved account (Settings -> Courier account).
+    courier: Literal["manual", "tcs", "leopards", "postex", "trax", "mnp"] | None = None
     baseline_return_pct: float | None = Field(default=None, ge=0, le=100)
     return_cost_rs: int | None = Field(default=None, ge=0, le=100000)
 
@@ -198,6 +198,15 @@ def update_settings(payload: SettingsIn, seller_id=auth.SellerId, conn=Depends(g
         return {"ok": True}
     cur = conn.cursor()
     try:
+        if values.get("courier") not in (None, "manual"):
+            import couriers
+            cls = couriers.adapter_class(values["courier"])
+            cur.execute("select 1 from seller_integrations where seller_id=%s and kind='courier' and provider=%s",
+                        (seller_id, values["courier"]))
+            if not cur.fetchone():
+                _err(409, "courier_account_missing")
+            if not cls.CAN_BOOK:
+                _err(409, "courier_cannot_book")
         columns = ", ".join(f"{k}=%s" for k in values)  # keys come from the model, not the client
         cur.execute(f"update sellers set {columns} where id=%s", (*values.values(), seller_id))
         conn.commit()
@@ -378,7 +387,9 @@ select o.id,o.status,o.total_amount,o.risk_score,o.risk_level,o.created_at,o.upd
        (select reasons from risk_assessments where order_id=o.id order by created_at desc limit 1) reasons,
        cs.provider,cs.status,cs.sent_at,cs.opened_at,cs.id,
        (select outcome from confirmation_calls where order_id=o.id order by created_at desc limit 1) call_outcome,
-       d.courier,d.tracking_no,d.mode,d.outcome,d.booked_at
+       d.courier,d.tracking_no,d.mode,d.outcome,d.booked_at,
+       d.courier_code,d.courier_status,d.courier_status_at,d.last_poll_error,o.payment_mode,
+       (select status from prepaid_payments pp where pp.order_id=o.id order by created_at desc limit 1) prepaid_status
 from orders o
 join customers cu on cu.id=o.customer_id
 left join addresses a on a.id=o.address_id
@@ -409,7 +420,10 @@ def _order_json(r):
                     "opened_at": r[18].isoformat() if r[18] else None,
                     "outcome": r[20]} if r[15] else None,
         "delivery": {"courier": r[21], "tracking_no": r[22], "mode": r[23], "outcome": r[24],
-                     "booked_at": r[25].isoformat() if r[25] else None} if r[21] else None,
+                     "booked_at": r[25].isoformat() if r[25] else None, "api": r[26],
+                     "courier_status": r[27], "courier_status_at": r[28].isoformat() if r[28] else None,
+                     "poll_error": r[29]} if r[21] else None,
+        "payment_mode": r[30], "prepaid_status": r[31],
     }
 
 
@@ -453,6 +467,16 @@ def order_detail(order_id: UUID, seller_id=auth.SellerId, conn=Depends(get_db)):
         cur.execute("select payload->>'to_status', created_at from events where correlation_id=%s "
                     "and type='order.status_changed' order by created_at", (order_id,))
         order["history"] = [{"status": s, "at": t.isoformat()} for s, t in cur.fetchall()]
+        cur.execute("select raw_status, mapped, source, created_at from courier_events where order_id=%s "
+                    "order by created_at desc limit 30", (order_id,))
+        order["tracking"] = [{"status": s, "mapped": m, "source": src, "at": t.isoformat()}
+                             for s, m, src, t in cur.fetchall()]
+        import prepaid
+        order["prepaid"] = prepaid.order_summary(cur, order_id)
+        if order["delivery"] and order["delivery"]["api"]:
+            import couriers
+            cls = couriers.adapter_class(order["delivery"]["api"])
+            order["delivery"]["can_label"] = bool(cls.CAN_LABEL or order["delivery"]["api"] == "leopards")
         return order
     finally:
         cur.close()
@@ -697,6 +721,8 @@ def results(seller_id=auth.SellerId, conn=Depends(get_db)):
         cur.execute("select source, count(*) from orders where seller_id=%s group by 1", (seller_id,))
         by_source = dict(cur.fetchall())
         completed = delivered + returned
+        import prepaid
+        prepaid_stats = prepaid.stats(cur, seller_id)
         return {
             "orders": total, "by_source": by_source, "shipped": shipped, "delivered": delivered,
             "returned_or_refused": returned, "cancelled": cancelled,
@@ -709,6 +735,7 @@ def results(seller_id=auth.SellerId, conn=Depends(get_db)):
             # Estimate from the seller's own cost per return; null until they enter it.
             "estimated_saved_rs": cancelled_by_customer * return_cost if return_cost else None,
             "minutes_to_first_order": round((first - created).total_seconds() / 60, 1) if first else None,
+            "prepaid": prepaid_stats,
         }
     finally:
         cur.close()

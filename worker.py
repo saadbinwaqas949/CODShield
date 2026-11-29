@@ -129,10 +129,24 @@ def handle_now(cur, event):
 
 
 # Keep polling through temporary database outages until the process is stopped.
+def periodic(conn):
+    """Timed jobs: courier tracking polls and queued tracking SMS."""
+    import courier_sync
+    import sms
+    for job in (courier_sync.poll_due, sms.send_due):
+        try:
+            job(conn)
+        except Exception as exc:
+            conn.rollback()
+            print(f"   {job.__module__} job failed ({type(exc).__name__})")
+
+
 def main(stop=None):
     """Run until Ctrl+C, or until `stop` (a threading.Event) is set."""
     import os
     single = os.getenv("DB_SINGLE_CONNECTION") == "1"
+    every = float(os.getenv("WORKER_TICK_SECONDS") or "60")
+    last_tick = 0.0
     conn = None
     try:
         while not (stop and stop.is_set()):
@@ -140,6 +154,9 @@ def main(stop=None):
                 if conn is None or conn.closed:
                     conn = connect()
                 busy = process_one(conn)
+                if not busy and time.monotonic() - last_tick >= every:
+                    last_tick = time.monotonic()
+                    periodic(conn)
                 if single:
                     # Hand the only connection back so web requests can use it.
                     conn.close()

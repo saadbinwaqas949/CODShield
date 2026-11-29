@@ -1,0 +1,5 @@
+{
+ "source": "sendpk.com/api.php, success reply example 'OK ID:29346' (number made per message)",
+ "match": {"method": "POST", "path": "/api/sms.php"},
+ "text": "OK ID:{{tracking}}"
+}

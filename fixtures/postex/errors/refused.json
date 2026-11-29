@@ -1,0 +1,7 @@
+{
+ "source": "cw-alihyder/post-ex README (statusCode, statusMessage); values made up",
+ "json": {
+  "statusCode": "400",
+  "statusMessage": "Invalid city name"
+ }
+}

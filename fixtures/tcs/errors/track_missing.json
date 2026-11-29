@@ -1,0 +1,11 @@
+{
+ "source": "TCS API User Guide v1.0 (official PDF, envio.tcscourier.com/COD-API-UserManual.pdf), page 33 'Failure Response'",
+ "json": {
+  "shipmentinfo": null,
+  "deliveryinfo": null,
+  "checkpoints": null,
+  "shipmentsummary": "No Data Found/Invalid CN",
+  "message": "FAIL ",
+  "traceid": "8aded596-4811-408d-b4f7-7481d0602a75"
+ }
+}

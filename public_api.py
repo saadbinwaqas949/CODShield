@@ -139,11 +139,14 @@ def confirm_info(token: str, request: Request, conn=Depends(get_db)):
         cur.execute("select outcome from confirmation_calls where order_id=%s and attempt=%s",
                     (order_id, attempt))
         answer = cur.fetchone()
+        import prepaid
+        offer = prepaid.offer(cur, order_id) if session_status == "active" else None
         conn.commit()
         return {"shop_name": shop, "language": language, "customer_name": name or "",
                 "items": items, "total": str(total), "address": address or "",
                 "state": "open" if session_status == "active" else "closed",
-                "answer": answer[0] if answer else None, "order_status": order_status}
+                "answer": answer[0] if answer else None, "order_status": order_status,
+                "prepaid": offer}
     finally:
         cur.close()
 

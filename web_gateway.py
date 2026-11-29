@@ -28,13 +28,19 @@ from psycopg2.extras import Json
 
 
 import admin_api
+import integrations_api
+import pay_api
 import public_api
 import seller_api
 
 app = FastAPI(title="CODShield", docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(seller_api.router)
+app.include_router(integrations_api.router)
 app.include_router(public_api.router)
+app.include_router(pay_api.router)
 app.include_router(admin_api.router)
+
+
 class _FreshStatic(StaticFiles):
     """Browsers re-check scripts and styles on every load (a cheap 304 when nothing
     changed), so a page never runs with an older cached i18n.js or app.js after an update."""
@@ -146,6 +152,16 @@ def chat_page(slug: str):
 @app.get("/c/{token}")
 def confirm_page(token: str):
     return _page("confirm.html")
+
+
+@app.get("/t/{token}")
+def track_page(token: str):
+    return _page("track.html")
+
+
+@app.get("/paid")
+def paid_page():
+    return _page("paid.html")
 
 
 @app.get("/healthz")

@@ -1,0 +1,5 @@
+{
+ "source": "safepay-docs.netlify.app express-checkout: POST /order/payments/v3/ reply excerpt (data.tracker.token, environment, state); token made per payment",
+ "match": {"method": "POST", "path": "/order/payments/v3"},
+ "json": {"data": {"tracker": {"token": "track_{{tracking}}", "environment": "sandbox", "state": "TRACKER_STARTED"}}}
+}

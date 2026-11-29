@@ -1,0 +1,41 @@
+{
+ "source": "hammadmajid/mulphilog README example (shipment.trackingHistory[].trackingStatus); status words made up",
+ "match": {
+  "method": "GET",
+  "path": "/api/CNTracking"
+ },
+ "sequence": [
+  {
+   "json": [
+    {
+     "shipment": {
+      "trackingHistory": [
+       {
+        "trackingStatus": "Arrived at Hub",
+        "dateTime": "2026-11-29 10:00"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "json": [
+    {
+     "shipment": {
+      "trackingHistory": [
+       {
+        "trackingStatus": "Delivered",
+        "dateTime": "2026-11-30 15:10"
+       },
+       {
+        "trackingStatus": "Arrived at Hub",
+        "dateTime": "2026-11-29 10:00"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

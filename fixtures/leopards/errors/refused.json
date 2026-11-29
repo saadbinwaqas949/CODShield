@@ -1,0 +1,7 @@
+{
+ "source": "Community clients turn status 0 into the 'error' text; values made up",
+ "json": {
+  "status": 0,
+  "error": "Invalid API Key or Password"
+ }
+}

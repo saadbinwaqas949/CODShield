@@ -1,0 +1,11 @@
+{
+ "source": "Shape from community clients (status/error); values made up",
+ "match": {
+  "method": "POST",
+  "path": "/cancelBookedPackets/format/json"
+ },
+ "json": {
+  "status": 1,
+  "error": 0
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "source": "TCS API User Guide v1.0 (official PDF, envio.tcscourier.com/COD-API-UserManual.pdf): tracking example shape with code RO and the words 'Return To Origin' (both appear in the manual's Payment Status and Payment Invoice examples)",
+ "json": {
+  "deliveryinfo": [
+   {
+    "consignmentno": "779412323079",
+    "station": "TMK",
+    "datetime": "Monday Sep 16, 2024 12:00",
+    "recievedby": null,
+    "status": "Return To Origin",
+    "code": "RO",
+    "allowshow": "Y"
+   }
+  ],
+  "checkpoints": [],
+  "shipmentsummary": "Current Status: RETURN TO ORIGIN",
+  "message": "SUCCESS",
+  "traceid": "7cc65dfc-8b8b-4186-9259-aae6ba9f7d66"
+ }
+}

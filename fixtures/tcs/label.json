@@ -1,0 +1,8 @@
+{
+ "source": "TCS API User Guide v1.0 (official PDF, envio.tcscourier.com/COD-API-UserManual.pdf), page 19: 'A PDF file will be available for downloading' (stand-in PDF)",
+ "match": {
+  "method": "GET",
+  "path": "/ecom/api/print/label"
+ },
+ "pdf": "TCS label (fake mode)"
+}

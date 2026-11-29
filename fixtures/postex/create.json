@@ -1,0 +1,14 @@
+{
+ "source": "PostEx partner guide V1.1 excerpt + cw-alihyder/post-ex README (statusCode, statusMessage 'SUCCESSFULLY OPERATED', dist.trackingNumber); values made up",
+ "match": {
+  "method": "POST",
+  "path": "/v3/create-order"
+ },
+ "json": {
+  "statusCode": "200",
+  "statusMessage": "SUCCESSFULLY OPERATED",
+  "dist": {
+   "trackingNumber": "{{tracking}}"
+  }
+ }
+}

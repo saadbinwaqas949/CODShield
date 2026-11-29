@@ -758,7 +758,7 @@ SHIPPABLE = ("cleared", "confirmed")
 def ship_order(cur, e):
     """Book the courier, mark the order dispatched, and meter it for billing once."""
     cur.execute(
-        "select o.status,o.total_amount,s.name,s.courier,cu.name,a.raw_text,a.city "
+        "select o.status,o.total_amount,s.name,s.courier,cu.name,a.raw_text,a.city,o.payment_mode "
         "from orders o join sellers s on s.id=o.seller_id join customers cu on cu.id=o.customer_id "
         "left join addresses a on a.id=o.address_id where o.id=%s and o.seller_id=%s for update of o",
         (e.order_id, e.seller_id))
@@ -766,28 +766,42 @@ def ship_order(cur, e):
     if not row or row[0] not in SHIPPABLE:
         print(f"   ! ship skipped: order is {row[0] if row else 'missing'}")
         return
-    status, total, shop, courier_setting, customer, address, city = row
+    status, total, shop, courier_setting, customer, address, city, payment_mode = row
     cur.execute("select tracking_no,mode from deliveries where order_id=%s", (e.order_id,))
     existing = cur.fetchone()
     if not existing:
-        from orders_service import customer_phone
-        cur.execute("select p.name,oi.qty from order_items oi join products p on p.id=oi.product_id "
+        import courier_sync
+        import orders_service as osvc
+        cur.execute("select p.name,oi.qty,oi.unit_price from order_items oi join products p on p.id=oi.product_id "
                     "where oi.order_id=%s order by p.name", (e.order_id,))
-        items = ", ".join(f"{qty} x {name}" for name, qty in cur.fetchall())
-        adapter = couriers.get(courier_setting)
+        lines = [{"name": n, "qty": q, "unit_price": float(u)} for n, q, u in cur.fetchall()]
+        # A prepaid order is already paid: the courier must collect nothing.
+        cod = 0.0 if payment_mode == "prepaid" else float(total)
+        adapter = couriers.for_shipping(cur, e.seller_id, courier_setting)
         booking = adapter.book(
             couriers.Shipment(order_id=str(e.order_id), seller_name=shop, customer_name=customer or "",
-                              customer_phone=customer_phone(cur, e.order_id) or "",
-                              address=address or "", city=city, cod_amount=float(total),
-                              items_text=items),
+                              customer_phone=osvc.customer_phone(cur, e.order_id) or "",
+                              address=address or "", city=city, cod_amount=cod,
+                              items_text=", ".join(f"{l['qty']} x {l['name']}" for l in lines),
+                              reference=str(e.order_id)[:6].upper(), items=lines),
             courier_name=getattr(e, "courier_name", None), tracking_no=getattr(e, "tracking_no", None))
+        code = booking.courier_code
+        if not code and booking.tracking_no:
+            # Booked by hand with a courier whose API account the seller saved: still track it.
+            guess = couriers.code_for_name(booking.courier)
+            code = guess if guess and courier_sync.has_account(cur, e.seller_id, guess) else None
         cur.execute(
-            "insert into deliveries (order_id,courier,tracking_no,mode,cod_amount,booked_at) "
-            "values (%s,%s,%s,%s,%s,now()) on conflict (order_id) do nothing",
-            (e.order_id, booking.courier, booking.tracking_no or None, booking.mode, total))
+            "insert into deliveries (order_id,courier,tracking_no,mode,cod_amount,booked_at,courier_code,"
+            "label_url,track_token_hash,next_poll_at) values (%s,%s,%s,%s,%s,now(),%s,%s,%s,"
+            "case when %s then now() + make_interval(mins => %s) end) on conflict (order_id) do nothing",
+            (e.order_id, booking.courier, booking.tracking_no or None, booking.mode, cod, code,
+             booking.label_url, osvc.token_hash(osvc.track_token(e.order_id)),
+             bool(code and booking.tracking_no), courier_sync.first_poll_minutes()))
     if set_status(cur, e.seller_id, e.order_id, "dispatched"):
         cur.execute("insert into billing_events (seller_id,order_id) values (%s,%s) "
                     "on conflict (order_id) do nothing", (e.seller_id, e.order_id))
+        import sms
+        sms.enqueue_tracking(cur, e.seller_id, e.order_id)
 
 
 # The seller confirmed or cancelled the order themselves.

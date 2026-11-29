@@ -1,0 +1,5 @@
+{
+ "source": "safepay-docs.netlify.app express-checkout: POST /client/passport/v1/token, 'data' is a single token string; value made up",
+ "match": {"method": "POST", "path": "/client/passport/v1/token"},
+ "json": {"data": "fake-tbt-{{tracking}}"}
+}

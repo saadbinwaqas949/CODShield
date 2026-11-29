@@ -1,0 +1,16 @@
+{
+ "source": "TCS API User Guide v1.0 (official PDF, envio.tcscourier.com/COD-API-UserManual.pdf), pages 12-13 'API Success Response' (consignment number made per order)",
+ "match": {
+  "method": "POST",
+  "path": "/ecom/api/booking/create"
+ },
+ "json": {
+  "response": "SUCCESS",
+  "consignmentNo": "{{tracking}}",
+  "code": "200",
+  "status": true,
+  "message": "success",
+  "requestTime": "07:27:43",
+  "responseTime": "07:27:44"
+ }
+}

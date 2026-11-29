@@ -1,0 +1,116 @@
+{
+ "source": "TCS API User Guide v1.0 (official PDF, envio.tcscourier.com/COD-API-UserManual.pdf), pages 32-33 tracking example. Step 1 is the same example cut to its earlier rows ('Awaiting Receiver Collection', code SC); step 2 is the example as printed.",
+ "match": {
+  "method": "GET",
+  "path": "/tracking/api/Tracking/GetDynamicTrackDetail"
+ },
+ "sequence": [
+  {
+   "json": {
+    "shipmentinfo": [
+     {
+      "consignmentno": "779412326902",
+      "bookingdate": "Oct 14, 2024",
+      "origin": "LAHORE",
+      "destination": "BAGH",
+      "referenceno": "NA"
+     }
+    ],
+    "deliveryinfo": [
+     {
+      "consignmentno": "779412326902",
+      "station": "BAGH",
+      "datetime": "Wednesday Oct 16, 2024 11:58",
+      "recievedby": null,
+      "status": "Awaiting Receiver Collection",
+      "code": "SC",
+      "allowshow": "Y"
+     }
+    ],
+    "checkpoints": [
+     {
+      "consignmentno": "779412326902",
+      "datetime": "Wednesday Oct 16, 2024 10:52",
+      "recievedby": "BAGH",
+      "status": "Arrived at TCS Facility"
+     },
+     {
+      "consignmentno": "779412326902",
+      "datetime": "Monday Oct 14, 2024 23:19",
+      "recievedby": "LAHORE",
+      "status": "Arrived at TCS Facility"
+     }
+    ],
+    "shipmentsummary": "Current Status: AWAITING RECEIVER COLLECTION",
+    "message": "SUCCESS",
+    "traceid": "111c95db-9d3b-4b6d-8509-6b116fd372a5"
+   }
+  },
+  {
+   "json": {
+    "shipmentinfo": [
+     {
+      "consignmentno": "779412326902",
+      "bookingdate": "Oct 14, 2024",
+      "shipper": "Imrooz Haider",
+      "consignee": "Imrooz Haider",
+      "origin": "LAHORE",
+      "origincountry": "PAK",
+      "destination": "BAGH",
+      "destinationcountry": "PAK",
+      "referenceno": "NA"
+     }
+    ],
+    "deliveryinfo": [
+     {
+      "consignmentno": "779412326902",
+      "station": "BAGH",
+      "datetime": "Thursday Oct 17, 2024 12:58",
+      "recievedby": "IMROOZ",
+      "status": "Delivered",
+      "code": "OK",
+      "allowshow": "Y"
+     },
+     {
+      "consignmentno": "779412326902",
+      "station": "BAGH",
+      "datetime": "Wednesday Oct 16, 2024 11:58",
+      "recievedby": null,
+      "status": "Awaiting Receiver Collection",
+      "code": "SC",
+      "allowshow": "Y"
+     }
+    ],
+    "checkpoints": [
+     {
+      "consignmentno": "779412326902",
+      "datetime": "Thursday Oct 17, 2024 12:58",
+      "recievedby": "IMROOZ",
+      "status": "Shipment Delivered"
+     },
+     {
+      "consignmentno": "779412326902",
+      "datetime": "Thursday Oct 17, 2024 09:35",
+      "recievedby": null,
+      "status": "Out For Delivery"
+     },
+     {
+      "consignmentno": "779412326902",
+      "datetime": "Wednesday Oct 16, 2024 10:52",
+      "recievedby": "BAGH",
+      "status": "Arrived at TCS Facility"
+     },
+     {
+      "consignmentno": "779412326902",
+      "datetime": "Monday Oct 14, 2024 23:19",
+      "recievedby": "LAHORE",
+      "status": "Arrived at TCS Facility"
+     }
+    ],
+    "shipmentsummary": "Current Status: DELIVERED \nDelivered On: Thursday Oct 17, 2024 12:58 \nSigned By: Imrooz",
+    "message": "SUCCESS",
+    "traceid": "111c95db-9d3b-4b6d-8509-6b116fd372a5"
+   }
+  }
+ ]
+}

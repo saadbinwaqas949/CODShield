@@ -1,0 +1,13 @@
+{
+ "source": "TCS API User Guide v1.0 (official PDF, envio.tcscourier.com/COD-API-UserManual.pdf), page 13 'Failure Response'",
+ "status": 400,
+ "json": {
+  "error": [
+   {
+    "errorname": "error description"
+   }
+  ],
+  "message": " Summary of error ",
+  "traceid": "00-b5059f8935daf8f3d75e-3d58b17af9ab812-00"
+ }
+}

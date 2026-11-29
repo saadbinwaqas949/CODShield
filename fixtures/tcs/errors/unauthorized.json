@@ -1,0 +1,9 @@
+{
+ "source": "TCS API User Guide v1.0 (official PDF, envio.tcscourier.com/COD-API-UserManual.pdf), page 13 'Failure Response' (second form)",
+ "status": 401,
+ "json": {
+  "code": 401,
+  "message": "Invalid Bearer token. Mismatch configuration.",
+  "status": "UnAuthorized"
+ }
+}

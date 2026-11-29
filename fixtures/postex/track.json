@@ -1,0 +1,27 @@
+{
+ "source": "cw-alihyder/post-ex README (dist.transactionStatus); the in-transit status word is made up",
+ "match": {
+  "method": "GET",
+  "contains": "/v1/track-order/"
+ },
+ "sequence": [
+  {
+   "json": {
+    "statusCode": "200",
+    "statusMessage": "SUCCESSFULLY OPERATED",
+    "dist": {
+     "transactionStatus": "En-Route to destination city"
+    }
+   }
+  },
+  {
+   "json": {
+    "statusCode": "200",
+    "statusMessage": "SUCCESSFULLY OPERATED",
+    "dist": {
+     "transactionStatus": "Delivered"
+    }
+   }
+  }
+ ]
+}

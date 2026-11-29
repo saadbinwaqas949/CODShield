@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6b4f">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Parcel</title>
+<link rel="stylesheet" href="/static/base.css">
+</head>
+<body>
+<header class="top"><div class="inner">
+  <div class="title" id="title"></div>
+  <select class="lang" id="lang" aria-label="Language"></select>
+</div></header>
+<main class="wrap" id="view"><p class="muted" data-t="loading"></p></main>
+<div id="toast" class="toast" hidden></div>
+<script src="/static/i18n.js"></script>
+<script src="/static/util.js"></script>
+<script>
+(function () {
+  window.I18N.extend({
+    roman: {
+      tk_title: "Apna parcel dekhein", tk_order: "{shop} se order #{ref}", tk_courier: "Courier", tk_tracking: "Tracking number",
+      tk_updates: "Courier ki updates", tk_no_updates: "Courier se abhi koi update nahi aayi.", tk_no_sms: "Mujhe SMS na bheja jaye",
+      tk_no_sms_done: "Theek hai, mazeed SMS nahi aayega.", tk_missing: "Yeh link durust nahi.",
+    },
+    ur: {
+      tk_title: "اپنا پارسل دیکھیں", tk_order: "{shop} سے آرڈر #{ref}", tk_courier: "کورئیر", tk_tracking: "ٹریکنگ نمبر",
+      tk_updates: "کورئیر کی اپ ڈیٹس", tk_no_updates: "کورئیر سے ابھی کوئی اپ ڈیٹ نہیں آئی۔", tk_no_sms: "مجھے ایس ایم ایس نہ بھیجا جائے",
+      tk_no_sms_done: "ٹھیک ہے، مزید ایس ایم ایس نہیں آئے گا۔", tk_missing: "یہ لنک درست نہیں۔",
+    },
+    en: {
+      tk_title: "Track your parcel", tk_order: "Order #{ref} from {shop}", tk_courier: "Courier", tk_tracking: "Tracking number",
+      tk_updates: "Courier updates", tk_no_updates: "No updates from the courier yet.", tk_no_sms: "Don't send me SMS",
+      tk_no_sms_done: "OK, no more SMS.", tk_missing: "This link is wrong.",
+    },
+  });
+  const { esc, api, errText, busy, pname, ago, toast } = window.U;
+  const t = (...a) => window.I18N.t(...a);
+  const $ = (s) => document.querySelector(s);
+  const token = decodeURIComponent(location.pathname.split("/")[2] || "");
+  const view = $("#view");
+  let info = null;
+  window.I18N.picker($("#lang"), () => { if (info) draw(); });
+
+  function draw() {
+    window.I18N.apply(window.I18N.lang);
+    $("#title").textContent = info.shop_name;
+    const events = info.events.map((e) => `<li>${esc(e.status)} <span class="muted small">· ${esc(ago(e.at))}</span></li>`).join("");
+    view.innerHTML = `<div class="card stack"><h1>${esc(t("tk_title"))}</h1>
+        <p>${esc(t("tk_order", { shop: info.shop_name, ref: info.ref }))}</p>
+        <p><span class="pill info">${esc(t("s_" + info.status))}</span></p>
+        <div>${info.items.map((i) => `<bdi>${esc(i.qty)} × ${esc(pname(i))}</bdi>`).join("<br>")}</div>
+        <dl class="kv"><dt>${esc(t("tk_courier"))}</dt><dd>${esc(info.courier || "—")}</dd>
+          ${info.tracking_no ? `<dt>${esc(t("tk_tracking"))}</dt><dd class="ltr">${esc(info.tracking_no)}</dd>` : ""}</dl></div>
+      <div class="card"><h2>${esc(t("tk_updates"))}</h2>${events ? `<ul class="reasons">${events}</ul>` : `<p class="muted">${esc(t("tk_no_updates"))}</p>`}</div>
+      ${info.no_sms ? `<p class="small muted center">${esc(t("tk_no_sms_done"))}</p>` : `<button class="btn ghost" id="nosms">${esc(t("tk_no_sms"))}</button>`}`;
+    if ($("#nosms")) $("#nosms").onclick = (ev) => busy(ev.currentTarget, async () => {
+      try { await api(`/api/track/${encodeURIComponent(token)}/no-sms`, { body: {} }); info.no_sms = true; draw(); }
+      catch (e) { toast(errText(e), true); }
+    });
+  }
+  (async function () {
+    try {
+      info = await api(`/api/track/${encodeURIComponent(token)}`);
+      window.I18N.init(info.language);
+      draw();
+    } catch (e) {
+      window.I18N.init("roman");
+      view.innerHTML = `<div class="card center">${esc(e.status === 404 ? t("tk_missing") : errText(e))}</div>`;
+    }
+  })();
+})();
+</script>
+</body>
+</html>
