@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import time
 from decimal import Decimal
 from pathlib import Path
 from threading import Lock
@@ -139,17 +140,21 @@ def confirm_page(token: str):
 
 @app.get("/healthz")
 def healthz():
-    """Liveness plus a database round trip; never returns configuration values."""
+    """Liveness plus a database round trip; never returns configuration values.
+    db_ms is one query's round trip: every page pays it per query, so it shows
+    whether the app and the database run in the same region."""
     try:
         conn = connect()
         try:
             cur = conn.cursor()
+            started = time.perf_counter()
             cur.execute("select 1")
             cur.fetchone()
+            db_ms = round((time.perf_counter() - started) * 1000, 1)
             cur.close()
         finally:
             conn.close()
-        return {"ok": True, "database": "ok"}
+        return {"ok": True, "database": "ok", "db_ms": db_ms}
     except Exception as exc:
         return JSONResponse({"ok": False, "database": type(exc).__name__}, status_code=503)
 

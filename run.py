@@ -85,6 +85,10 @@ def main():
     except config.ConfigError as exc:
         sys.exit(str(exc))
 
+    if not args.demo and config.public_base_url().startswith("http://127.0.0.1"):
+        print("Warning: PUBLIC_BASE_URL is not set, so shop and confirmation links point at "
+              "127.0.0.1. Set it to this site's public address.")
+
     stop = threading.Event()
     if not args.no_worker:
         import worker

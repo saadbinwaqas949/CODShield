@@ -103,7 +103,9 @@ class ProductsAndAdminTests(DbTestCase):
 
     def test_health_check(self):
         r = self.client.get("/healthz")
-        self.assertEqual(r.json(), {"ok": True, "database": "ok"})
+        data = r.json()
+        self.assertEqual((data["ok"], data["database"]), (True, "ok"))
+        self.assertIsInstance(data["db_ms"], float)
 
 
 class MigrateTests(DbTestCase):
