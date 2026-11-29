@@ -71,7 +71,8 @@ def run(client, customer_client=None, say=print, drain=None):
 
     if order["status"] != "cleared":
         sent = _check(client.post(f"/api/seller/orders/{order['id']}/send-link", json={}), "send link")
-        step(f"5. Seller taps 'WhatsApp par tasdeeq bhejein' (opens {sent['whatsapp_url'][:40]}...)")
+        # Show only that it opens WhatsApp: the made-up number could still belong to someone.
+        step(f"5. Seller taps 'WhatsApp par tasdeeq bhejein' (opens {sent['whatsapp_url'].split('/')[2]} with the message)")
         token = sent["url"].rsplit("/", 1)[1]
         _check(customer.get(f"/api/confirm/{token}"), "open link")
         _check(customer.post(f"/api/confirm/{token}", json={"answer": "change_address",
