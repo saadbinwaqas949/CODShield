@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import Cookie, Depends, HTTPException, Request
 
+from config import public_base_url
 from deps import get_db
 
 SESSION_COOKIE = "cs_session"
@@ -88,7 +89,8 @@ def record_good_login(cur, seller_id) -> None:
 
 
 def set_cookie(response, token: str, request: Request) -> None:
-    secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    secure = (request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+              or public_base_url().startswith("https://"))
     response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_DAYS * 86400, httponly=True,
                         samesite="lax", secure=secure, path="/")
 

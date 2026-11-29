@@ -51,7 +51,10 @@ def ai_enabled() -> bool:
 
 
 def public_base_url() -> str:
-    return os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+    """Address used in shop and confirmation links. On Render it defaults to the
+    service's own onrender.com address (RENDER_EXTERNAL_URL, set by Render)."""
+    return (os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL")
+            or "http://127.0.0.1:8000").rstrip("/")
 
 
 def admin_token() -> str:

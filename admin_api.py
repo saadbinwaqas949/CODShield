@@ -3,11 +3,11 @@ AI cost. No customer names, phones or addresses are returned."""
 import os
 import secrets
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 import billing
 from config import admin_token
-from deps import get_db
+from deps import client_ip, get_db
 
 router = APIRouter(prefix="/api/admin")
 
@@ -100,3 +100,25 @@ def overview(conn=Depends(get_db)):
 def _days_ago(days):
     from datetime import datetime, timedelta, timezone
     return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+
+
+# Proxy headers worth knowing about when choosing TRUSTED_PROXY_HOPS.
+_PROXY_HEADERS = ("x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-real-ip",
+                  "true-client-ip", "cf-connecting-ip", "forwarded", "cf-ray")
+
+
+@router.get("/request-check", dependencies=[Depends(require_admin)])
+def request_check(request: Request, probe: str = ""):
+    """How forwarding headers reach the app behind the host's proxy (docs/RUNBOOK.md).
+    Send a made-up address as both `probe` and X-Forwarded-For: the answer says where
+    it landed and whether the rate limiter would have believed it. Returns positions
+    and header names only, never an address."""
+    entries = [e.strip() for e in request.headers.get("x-forwarded-for", "").split(",") if e.strip()]
+    return {
+        "forwarded_for_entries": len(entries),
+        "probe_position": entries.index(probe) if probe and probe in entries else None,
+        "rate_limit_uses_probe": bool(probe) and client_ip(request) == probe,
+        "trusted_proxy_hops": os.getenv("TRUSTED_PROXY_HOPS") or "1",
+        "proxy_headers_present": [h for h in _PROXY_HEADERS if h in request.headers],
+        "scheme_seen": request.url.scheme,
+    }
