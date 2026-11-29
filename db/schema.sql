@@ -2,10 +2,9 @@
 -- It is the live design without the parts that migrations/ add later
 -- (call_sessions, address flags, event retries, product details, handoff).
 --
--- For an EMPTY database only. Apply this file first, then run: python migrate.py
--- It needs the pgvector extension, which Supabase includes.
-
-CREATE EXTENSION IF NOT EXISTS vector;
+-- For an EMPTY database only: migrate.py applies it when the sellers table is missing,
+-- then every migration. Plain PostgreSQL 17 is enough (no extensions). The unused
+-- products.embedding column (pgvector) is left out; migrations/007 dropped it live.
 
 CREATE TYPE order_status AS ENUM (
   'created','scoring','cleared','awaiting_confirmation','needs_human','confirmed',
@@ -33,7 +32,6 @@ CREATE TABLE customers (
   UNIQUE (seller_id, phone_hash)
 );
 
--- embedding is reserved for product search; no code uses it yet.
 CREATE TABLE products (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   seller_id uuid NOT NULL REFERENCES sellers(id),
@@ -42,10 +40,8 @@ CREATE TABLE products (
   name_ur text,
   price numeric(12,2) NOT NULL,
   stock integer NOT NULL DEFAULT 0,
-  embedding vector(1024),
   UNIQUE (seller_id, sku)
 );
-CREATE INDEX products_embedding_idx ON products USING hnsw (embedding vector_cosine_ops);
 
 CREATE TABLE conversations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
