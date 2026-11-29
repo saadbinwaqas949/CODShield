@@ -29,34 +29,71 @@
     #text { flex: 1; }
     #debug { display: none; padding: 8px 12px; border-top: 1px solid #e2e8ea; color: #39464d; font: .8rem/1.4 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
     @media (max-width: 520px) { body { padding: 0; } main { width: 100%; height: 100vh; min-height: 0; border: 0; border-radius: 0; } }
+    header .tools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+    #lang { font: inherit; font-size: .85rem; padding: 4px 8px; border-radius: 999px; border: 1px solid #fff7; background: #fff; color: #075e54; }
+    .hint { margin: 0; color: #59656d; font-size: .85rem; }
+    html[lang="ur"] body { font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif; line-height: 2; }
   </style>
 </head>
 <body>
   <main>
-    <header><h1 id="shop-title">&nbsp;</h1><a class="demo" id="shop-link" href="#" style="color:#fff;text-decoration:none">Shop / دکان</a></header>
+    <header><h1 id="shop-title">&nbsp;</h1>
+      <span class="tools"><select id="lang" aria-label="Language"></select>
+      <a class="demo" id="shop-link" href="#" style="color:#fff;text-decoration:none" data-t="ch_shop"></a></span></header>
     <form id="start">
-      <label>Mobile number / موبائل نمبر <input id="phone" name="phone" required autocomplete="tel" maxlength="64" placeholder="03001234567"></label>
-      <label>Naam / نام (optional) <input id="name" name="name" autocomplete="name" maxlength="200"></label>
-      <button type="submit">Chat shuru karein / چیٹ شروع کریں</button>
+      <label><span data-t="ch_phone"></span> <input id="phone" name="phone" required autocomplete="tel" maxlength="64" placeholder="03001234567" dir="ltr"></label>
+      <label><span data-t="ch_name"></span> <input id="name" name="name" autocomplete="name" maxlength="200" dir="auto"></label>
+      <button type="submit" data-t="ch_start"></button>
+      <p class="hint" data-t="ch_hint"></p>
       <div id="start-error" class="bubble notice" role="status"></div>
     </form>
     <section id="messages" aria-live="polite" aria-label="Chat messages" style="display:none"></section>
     <div id="typing" aria-live="polite">…</div>
     <div id="support-status" aria-live="polite"></div>
     <form id="send">
-      <input id="text" name="text" required maxlength="500" autocomplete="off" aria-label="Message" placeholder="Likhein… / لکھیں…" dir="auto">
-      <button id="send-button" type="submit">Bhejein</button>
+      <input id="text" name="text" required maxlength="500" autocomplete="off" aria-label="Message" data-tp="ch_type" dir="auto">
+      <button id="send-button" type="submit" data-t="ch_send"></button>
     </form>
     <aside id="debug" aria-live="polite"></aside>
   </main>
+  <script src="/static/i18n.js"></script>
   <script>
+    window.I18N.extend({
+      roman: {
+        ch_shop: "Dukaan", ch_phone: "Mobile number", ch_name: "Naam (zaroori nahi)", ch_start: "Chat shuru karein",
+        ch_hint: "Urdu, Roman Urdu ya English mein likhein.", ch_type: "Likhein…", ch_send: "Bhejein",
+        ch_pending: "Aap ka sawal dukaan ko bhej diya gaya hai.", ch_human: "Dukaan wale khud jawab de rahe hain.",
+        ch_slow: "Jawab mein dair ho rahi hai. Chat khuli rakhein.",
+      },
+      ur: {
+        ch_shop: "دکان", ch_phone: "موبائل نمبر", ch_name: "نام (ضروری نہیں)", ch_start: "چیٹ شروع کریں",
+        ch_hint: "اردو، رومن اردو یا انگریزی میں لکھیں۔", ch_type: "لکھیں…", ch_send: "بھیجیں",
+        ch_pending: "آپ کا سوال دکان کو بھیج دیا گیا ہے۔", ch_human: "دکان والے خود جواب دے رہے ہیں۔",
+        ch_slow: "جواب میں دیر ہو رہی ہے۔ چیٹ کھلی رکھیں۔",
+      },
+      en: {
+        ch_shop: "Shop", ch_phone: "Mobile number", ch_name: "Name (optional)", ch_start: "Start chat",
+        ch_hint: "Write in Urdu, Roman Urdu or English.", ch_type: "Type a message…", ch_send: "Send",
+        ch_pending: "Your question has been sent to the shop.", ch_human: "The shop is replying to you directly.",
+        ch_slow: "The reply is taking a while. Please keep the chat open.",
+      },
+    });
+    const t = (...a) => window.I18N.t(...a);
     const params = new URLSearchParams(location.search);
     // Each shop has its own chat link: /s/<shop>/chat
     const shopSlug = decodeURIComponent(location.pathname.split("/")[2] || "");
     document.querySelector("#shop-link").href = "/s/" + encodeURIComponent(shopSlug);
+    let handoffMode = null;
+    function showSupportStatus() {
+      supportStatus.style.display = handoffMode === "pending" || handoffMode === "human" ? "block" : "none";
+      supportStatus.textContent = handoffMode === "pending" ? t("ch_pending") : handoffMode === "human" ? t("ch_human") : "";
+    }
+    window.I18N.picker(document.querySelector("#lang"), () => showSupportStatus());
+    // The page opens in the shop's language unless the customer picked one before.
     fetch("/api/shop/" + encodeURIComponent(shopSlug)).then((r) => r.ok ? r.json() : null).then((shop) => {
+      window.I18N.init(shop ? shop.language : "roman");
       if (shop) { document.querySelector("#shop-title").textContent = shop.shop_name; document.title = shop.shop_name; }
-    });
+    }).catch(() => window.I18N.init("roman"));
     const debugEnabled = params.get("debug") === "1";
     const startForm = document.querySelector("#start");
     const sendForm = document.querySelector("#send");
@@ -99,8 +136,8 @@
     async function apiError(response) {
       try {
         const body = await response.json();
-        return body.detail || "Request failed. Please try again.";
-      } catch (_) { return "Request failed. Please try again."; }
+        return body.detail || t("error");
+      } catch (_) { return t("error"); }
     }
 
     startForm.addEventListener("submit", async (event) => {
@@ -158,10 +195,8 @@
           }
         }
         // Keep customers informed while staff review a handoff or actively reply.
-        supportStatus.style.display = data.handoff_mode === "pending" || data.handoff_mode === "human" ? "block" : "none";
-        supportStatus.textContent = data.handoff_mode === "pending"
-          ? "Aap ka sawal dukaan ko bhej diya gaya hai. / آپ کا سوال دکان کو بھیج دیا گیا ہے۔"
-          : data.handoff_mode === "human" ? "Dukaan wale khud jawab de rahe hain. / دکان والے خود جواب دے رہے ہیں۔" : "";
+        handoffMode = data.handoff_mode;
+        showSupportStatus();
         if (debugEnabled) debugPanel.textContent = data.order
           ? JSON.stringify(data.order, null, 2) : "No order yet";
       } catch (error) {
@@ -189,7 +224,7 @@
           pending = false;
           typing.style.display = "none";
           sendButton.disabled = false;
-          addNotice("Jawab mein dair ho rahi hai. Chat khuli rakhein. / جواب میں دیر ہو رہی ہے۔ چیٹ کھلی رکھیں۔");
+          addNotice(t("ch_slow"));
         }, 60000);
         pollMessages();
       } catch (error) {

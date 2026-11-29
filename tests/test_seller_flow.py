@@ -124,6 +124,26 @@ class SellerFlowTests(DbTestCase):
         results = self.client.get("/api/seller/results").json()
         self.assertEqual(results["links"], {"sent": 1, "opened": 1, "answered": 1})
 
+    def test_english_shop_gets_english_pages_and_whatsapp_message(self):
+        r = self.client.post("/api/seller/signup", json={"shop_name": "Ali Fashion", "phone": "0300 1234567",
+                                                         "pin": "4821", "language": "en"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.client.get("/api/seller/me").json()["language"], "en")
+        lawn = self.add_products()["Lawn suit 3 piece"]
+        self.assertEqual(self.client.get("/api/shop/ali-fashion").json()["language"], "en")
+        r = self.shop_order("ali-fashion", [{"product_id": lawn["id"], "qty": 1}], address=RISKY_ADDRESS)
+        self.drain()
+        order = self.order_by_ref(r.json()["ref"])
+        sent = self.client.post(f"/api/seller/orders/{order['id']}/send-link").json()
+        self.assertTrue(sent["message"].startswith(
+            "Hello Ayesha! Your order from Ali Fashion: 1 x Lawn suit 3 piece. Total Rs 2,500"), sent["message"])
+        token = sent["url"].rsplit("/", 1)[1]
+        self.assertEqual(self.client.get(f"/api/confirm/{token}").json()["language"], "en")
+        # The seller can switch language later; an unknown language is refused.
+        self.assertEqual(self.client.put("/api/seller/settings", json={"language": "ur"}).status_code, 200)
+        self.assertEqual(self.client.get("/api/seller/me").json()["language"], "ur")
+        self.assertEqual(self.client.put("/api/seller/settings", json={"language": "fr"}).status_code, 422)
+
     def test_customer_cancel_by_link_restores_stock_and_counts_as_saved(self):
         self.signup()
         self.client.put("/api/seller/settings", json={"return_cost_rs": 450, "baseline_return_pct": 30})

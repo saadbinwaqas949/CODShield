@@ -57,11 +57,13 @@ html[dir="rtl"] input[type="tel"], html[dir="rtl"] input[inputmode="numeric"], h
 .btn.small { min-height: 42px; width: auto; padding: 6px 14px; font-size: .92rem; }
 .btns { display: grid; gap: 10px; margin-top: 12px; }
 .btns.two { grid-template-columns: 1fr 1fr; }
+.btns.three { grid-template-columns: 1fr 1fr 1fr; }
 
 .top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .top .inner { max-width: 640px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
 .top .title { font-weight: 800; font-size: 1.1rem; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lang { background: #fff; border: 1.5px solid var(--line); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .9rem; cursor: pointer; }
+select.lang { width: auto; flex: 0 0 auto; min-height: 44px; padding: 6px 10px; }
 
 .nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; background: #fff; border-top: 1px solid var(--line);
   display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom); }

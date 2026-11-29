@@ -44,7 +44,7 @@ class SignupIn(BaseModel):
     shop_name: str = Field(min_length=2, max_length=80)
     phone: str = Field(min_length=10, max_length=20)
     pin: str = Field(min_length=4, max_length=8)
-    language: Literal["ur", "roman"] = "roman"
+    language: Literal["ur", "roman", "en"] = "roman"
 
 
 class LoginIn(BaseModel):
@@ -180,7 +180,7 @@ def me(seller_id=auth.SellerId, conn=Depends(get_db)):
 
 class SettingsIn(BaseModel):
     shop_name: str | None = Field(default=None, min_length=2, max_length=80)
-    language: Literal["ur", "roman"] | None = None
+    language: Literal["ur", "roman", "en"] | None = None
     confirm_method: Literal["link", "call", "none"] | None = None
     # PostEx is not offered until its booking fields are verified (couriers/postex.py).
     courier: Literal["manual"] | None = None

@@ -19,7 +19,7 @@
 <header class="top"><div class="inner">
   <div class="title">CODShield</div>
   <a class="btn small secondary" href="/app#/login" data-t="ln_login"></a>
-  <button class="lang" id="lang" type="button" aria-label="Language"></button>
+  <select class="lang" id="lang" aria-label="Language"></select>
 </div></header>
 <main class="wrap" style="padding-bottom:40px">
   <section class="hero stack">
@@ -114,11 +114,32 @@
       ln_p2: "ایک دکان کا ڈیٹا دوسری دکان کو نہیں دکھایا جاتا۔",
       ln_p3: "ہم آپ کا یا آپ کے کسٹمرز کا ڈیٹا نہیں بیچتے۔",
     },
+    en: {
+      ln_login: "Log in", ln_h1: "All your cash-on-delivery orders, on one screen",
+      ln_sub: "For people who sell on Facebook, Instagram and WhatsApp. Customers order from your link, or you paste their chat. Every order's address and risk are checked, risky orders are confirmed on WhatsApp, then you ship with one tap.",
+      ln_cta: "Start free", ln_cta_note: "Just a mobile number and a PIN. No card needed.",
+      ln_how: "How it works",
+      ln_s1: "Add your products: type them, use a sheet, or take a photo of your price list.",
+      ln_s2: "Put your shop link in your Instagram bio, Facebook page or WhatsApp status. Or paste a customer's chat.",
+      ln_s3: "Every order's address and return risk are checked. For risky orders, send a confirmation link from your own WhatsApp.",
+      ln_s4: "Book ready orders with your courier and tap Ship. Mark them delivered or returned, and you'll see your real return rate.",
+      ln_price_h: "Simple pricing", ln_price_free: "your first 30 shipped orders every month",
+      ln_price_per: "per shipped order after that", ln_price_cap: "Never more than Rs 5,000 in a month. No setup fee, card or contract.",
+      ln_ex_100: "100 shipped orders in a month", ln_ex_300: "300 shipped orders in a month", ln_ex_500: "500 or more in a month",
+      ln_price_note: "Only orders you ship are counted. Cancelled orders are free. We aren't taking any payment yet; we'll tell you before we start.",
+      ln_honest_h: "What we don't do",
+      ln_h1x: "We don't book couriers for you yet. Book with your own courier and add the tracking number.",
+      ln_h2x: "We never message or call your customers ourselves. You send the confirmation link from your own WhatsApp.",
+      ln_h3x: "We don't make up savings. Your results come only from your own orders.",
+      ln_h4x: "The risk score uses simple rules (address, first order, past orders). It's advice, not a decision — you decide.",
+      ln_privacy_h: "Your data",
+      ln_p1: "Customer phone numbers are stored encrypted.",
+      ln_p2: "One shop's data is never shown to another shop.",
+      ln_p3: "We don't sell your data or your customers' data.",
+    },
   });
+  window.I18N.picker(document.getElementById("lang"));
   window.I18N.init("roman");
-  const btn = document.getElementById("lang");
-  btn.textContent = window.I18N.t("lang_switch");
-  btn.onclick = () => { window.I18N.toggle(); btn.textContent = window.I18N.t("lang_switch"); };
 </script>
 </body>
 </html>

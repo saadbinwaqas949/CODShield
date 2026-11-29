@@ -12,7 +12,7 @@
 <body>
 <header class="top"><div class="inner">
   <div class="title" id="title"></div>
-  <button class="lang" id="lang" type="button" aria-label="Language"></button>
+  <select class="lang" id="lang" aria-label="Language"></select>
 </div></header>
 <main class="wrap" id="view"><p class="muted" data-t="loading"></p></main>
 <div id="toast" class="toast" hidden></div>
@@ -35,6 +35,13 @@
       cf_thanks_cancelled: "آرڈر منسوخ کر دیا گیا۔ شکریہ۔", cf_thanks_changed_address: "شکریہ! نیا پتہ دکان کو مل گیا۔",
       cf_closed: "اس آرڈر کا فیصلہ ہو چکا ہے۔", cf_missing: "یہ لنک درست نہیں یا پرانا ہو گیا۔",
     },
+    en: {
+      cf_title: "Confirm your order", cf_hello: "{name}, your order from {shop}:", cf_cod: "Pay cash when the parcel arrives.",
+      cf_yes: "Yes, confirm my order", cf_no: "No, cancel it", cf_addr: "Change the address", cf_new_addr: "New full address",
+      cf_send_addr: "Send new address", cf_no_calls: "Please don't call me", cf_thanks_confirmed: "Thank you! Your order is confirmed.",
+      cf_thanks_cancelled: "Your order has been cancelled. Thank you.", cf_thanks_changed_address: "Thank you! The shop has your new address.",
+      cf_closed: "This order has already been decided.", cf_missing: "This link is wrong or too old.",
+    },
   });
   const { esc, api, errText, money, busy, pname } = window.U;
   const t = (...a) => window.I18N.t(...a);
@@ -42,7 +49,7 @@
   const token = decodeURIComponent(location.pathname.split("/")[2] || "");
   const view = $("#view");
   let info = null;
-  $("#lang").onclick = () => { window.I18N.toggle(); $("#lang").textContent = t("lang_switch"); draw(); };
+  window.I18N.picker($("#lang"), () => { if (info) draw(); });
 
   function done(outcome) {
     view.innerHTML = `<div class="card stack center"><div style="font-size:3rem">${outcome === "cancelled" ? "👋" : "✅"}</div>
@@ -78,7 +85,6 @@
     try {
       info = await api(`/api/confirm/${encodeURIComponent(token)}`);
       window.I18N.init(info.language);
-      $("#lang").textContent = t("lang_switch");
       draw();
     } catch (e) {
       window.I18N.init("roman");

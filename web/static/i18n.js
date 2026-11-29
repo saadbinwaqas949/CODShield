@@ -1,8 +1,9 @@
-/* Urdu (ur, right to left) and Roman Urdu (roman). t("key", {n: 3}) fills {n}. */
+/* Roman Urdu (roman, the default), Urdu (ur, right to left) and simple English (en).
+   t("key", {n: 3}) fills {n}. Pages add their own strings with I18N.extend. */
 (function () {
   const S = {
     roman: {
-      app: "CODShield", lang_switch: "اردو", loading: "Load ho raha hai…", retry: "Dobara koshish",
+      app: "CODShield", loading: "Load ho raha hai…", retry: "Dobara koshish",
       network: "Internet ka masla. Dobara koshish karein.", saved: "Save ho gaya", copied: "Copy ho gaya",
       error: "Kuch ghalat ho gaya. Dobara koshish karein.", cancel: "Rehne dein", back: "Wapas", save: "Save karein",
       yes: "Haan", no: "Nahi", optional: "(zaroori nahi)", rs: "Rs",
@@ -74,7 +75,7 @@
       // links
       links_title: "Apna link share karein", shop_link: "Shop link", chat_link: "AI chat link",
       shop_link_help: "Customer is link par cheezein chun kar khud order karte hain. Instagram bio, Facebook page aur WhatsApp status par lagayein.",
-      chat_link_help: "AI assistant Urdu aur Roman Urdu mein sawalon ke jawab deta hai aur order leta hai.",
+      chat_link_help: "AI assistant Urdu, Roman Urdu aur English mein sawalon ke jawab deta hai aur order leta hai.",
       copy: "Copy", share_wa: "WhatsApp par share", open: "Khol kar dekhein",
       status_text: "Ab order karna asaan! Yahan cheezein dekhein aur order karein: {url}",
       // more
@@ -110,7 +111,7 @@
       help_4: "Natije page par aap ki asal wapsi ki sharah dikhti hai.",
     },
     ur: {
-      app: "CODShield", lang_switch: "Roman", loading: "لوڈ ہو رہا ہے…", retry: "دوبارہ کوشش",
+      app: "CODShield", loading: "لوڈ ہو رہا ہے…", retry: "دوبارہ کوشش",
       network: "انٹرنیٹ کا مسئلہ۔ دوبارہ کوشش کریں۔", saved: "محفوظ ہو گیا", copied: "کاپی ہو گیا",
       error: "کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔", cancel: "رہنے دیں", back: "واپس", save: "محفوظ کریں",
       yes: "ہاں", no: "نہیں", optional: "(ضروری نہیں)", rs: "روپے",
@@ -174,7 +175,7 @@
       add_row: "+ لائن",
       links_title: "اپنا لنک شیئر کریں", shop_link: "شاپ لنک", chat_link: "AI چیٹ لنک",
       shop_link_help: "کسٹمر اس لنک پر چیزیں چن کر خود آرڈر کرتے ہیں۔ انسٹاگرام بائیو، فیس بک پیج اور واٹس ایپ اسٹیٹس پر لگائیں۔",
-      chat_link_help: "AI اسسٹنٹ اردو اور رومن اردو میں سوالوں کے جواب دیتا ہے اور آرڈر لیتا ہے۔",
+      chat_link_help: "AI اسسٹنٹ اردو، رومن اردو اور انگریزی میں سوالوں کے جواب دیتا ہے اور آرڈر لیتا ہے۔",
       copy: "کاپی", share_wa: "واٹس ایپ پر شیئر", open: "کھول کر دیکھیں",
       status_text: "اب آرڈر کرنا آسان! یہاں چیزیں دیکھیں اور آرڈر کریں: {url}",
       more_title: "مزید", m_results: "نتائج", m_usage: "قیمت اور استعمال", m_settings: "سیٹنگز", m_inbox: "AI کے سوال",
@@ -203,23 +204,117 @@
       help_3: "تیار آرڈر اپنے کورئیر سے بُک کریں اور بھیج دیں دبائیں۔ پہنچنے یا واپس آنے پر بتائیں۔",
       help_4: "نتائج کے صفحے پر آپ کی اصل واپسی کی شرح دکھتی ہے۔",
     },
+    en: {
+      app: "CODShield", loading: "Loading…", retry: "Try again",
+      network: "Internet problem. Please try again.", saved: "Saved", copied: "Copied",
+      error: "Something went wrong. Please try again.", cancel: "Cancel", back: "Back", save: "Save",
+      yes: "Yes", no: "No", optional: "(optional)", rs: "Rs",
+      signup_title: "Open your shop in 1 minute", signup_sub: "No card, no fees. Your first 30 shipped orders every month are free.",
+      shop_name: "Shop name", phone: "Your mobile number", pin: "PIN (4 to 8 digits)",
+      pin_hint: "You log in with this PIN. Don't share it.", signup_btn: "Create shop",
+      have_account: "Already have an account?", login_link: "Log in", login_title: "Log in",
+      login_btn: "Log in", no_account: "No account?", signup_link: "Create a new shop",
+      e_phone_invalid: "Enter a Pakistani mobile number, like 0300 1234567", e_pin_invalid: "The PIN must be 4 to 8 digits",
+      e_phone_taken: "This number already has a shop. Please log in.", e_wrong_login: "Wrong number or PIN",
+      e_locked: "Too many wrong tries. Try again in 15 minutes.", e_too_many_requests: "Too many tries. Please wait a little.",
+      nav_orders: "Orders", nav_products: "Products", nav_links: "Links", nav_more: "More",
+      start_title: "3 steps to start", step_products: "Add your products", step_share: "Share your shop link",
+      step_first: "Get your first order", do_it: "Start",
+      orders_title: "Today's orders", today_n: "{n} new today", new_order: "+ New order",
+      v_todo: "To do", v_shipped: "On the way", v_done: "Done", v_all: "All",
+      ship_all: "Ship all ready orders ({n})", empty_todo: "Nothing left to do. Well done!",
+      empty_other: "No orders here yet.", waiting_n: "{n} orders waiting for the customer to confirm",
+      s_created: "Checking", s_scoring: "Checking", s_awaiting_confirmation: "Waiting for confirmation",
+      s_needs_human: "Your decision", s_cleared: "Ready to ship", s_confirmed: "Customer said yes — ready",
+      s_cancelled: "Cancelled", s_dispatched: "On the way", s_delivered: "Delivered", s_refused: "Customer refused",
+      s_returned: "Returned",
+      r_low: "Low risk", r_medium: "Medium risk", r_high: "High risk", why: "Why?",
+      src_shop_link: "Shop link", src_chat_link: "AI chat", src_paste: "Pasted chat", src_manual: "Typed in", src_whatsapp: "Old demo",
+      a_send_link: "Send confirmation on WhatsApp", a_resend: "Send confirmation again", a_confirmed: "Customer said yes",
+      a_cancel: "Cancel order", a_ship: "Ship", a_delivered: "Delivered", a_returned: "Returned",
+      a_refused: "Refused", a_call: "Call", a_whatsapp: "WhatsApp", a_details: "Details",
+      link_sent: "Link sent", link_opened: "Customer opened the link", link_not_sent: "Link not sent yet",
+      ago_min: "{n} min ago", ago_hr: "{n} hours ago", ago_day: "{n} days ago",
+      confirm_cancel: "Cancel this order? Its stock will be added back.",
+      ship_title: "Ship order", ship_manual_help: "Book it with your courier, then tap Ship here. The courier name and tracking number are optional.",
+      courier_name: "Courier name", tracking_no: "Tracking number", ship_now: "Ship",
+      ship_cost_free: "{n} free orders left this month", ship_cost_paid: "This order costs Rs {n}", ship_cost_capped: "Monthly limit reached — no more charges this month",
+      customer: "Customer", address: "Address", items: "Items", total: "Total", risk: "Risk", history: "History",
+      courier: "Courier", tracking: "Tracking", source: "Came from", cod: "Cash on delivery",
+      address_flags: "Address problems", f_missing_house_number: "No house number", f_missing_city: "No city",
+      f_landmark_only: "Only a landmark, not a full address", f_too_short: "Address too short", f_digits_only: "Only numbers", f_gibberish: "Address not clear",
+      new_title: "New order", tab_paste: "Paste a chat", tab_manual: "Type it",
+      paste_help: "Paste the customer's WhatsApp or Instagram chat here. We'll pick out the name, number, address and items. Check them, then create the order.",
+      paste_ph: "Paste the chat here…", read_chat: "Read chat", reading: "Reading…",
+      check_these: "Please check: {list}", m_customer_name: "name", m_phone: "number", m_address: "address", m_items: "items",
+      c_name: "Customer name", c_phone: "Customer's mobile number", c_address: "Full address (house, street, area, city)",
+      add_item: "+ Another item", pick_product: "Choose an item", create_order: "Create order", created: "Order created",
+      need_products: "Add your products first.", e_out_of_stock: "Not enough stock: {list}", e_name_required: "Enter the customer's name",
+      e_address_required: "Enter the full address", e_qty_limit: "No more than 20 of one item", e_no_items: "Choose at least one item",
+      e_unknown_product: "This item is no longer in the shop", e_price_changed: "The price has changed. Check the new price and confirm again.",
+      products_title: "Your products", add_products: "+ Add products", no_products: "No products yet. Adding them takes a minute.",
+      in_stock_n: "Stock: {n}", out_of_stock: "Out of stock", hidden: "Hidden", hide: "Hide", show: "Show",
+      edit: "Edit", name: "Name", name_ur: "Urdu name", price: "Price (Rs)", stock: "Stock", description: "Description",
+      photo: "Photo", add_photo: "Add a photo", uploading: "Uploading…",
+      import_title: "Add products", t_type: "Type", t_file: "Sheet / CSV", t_photo: "Price list photo", t_voice: "Voice note",
+      type_help: "One item per line: name, price, stock.", type_example: "Lawn suit 3 piece - Rs 2500 - 10 pcs\nKhussa - 1800 - 4",
+      read_list: "Read list", file_help: "Save your Excel or Google Sheet as CSV, then choose it (name, price, stock).", choose_file: "Choose file",
+      photo_help: "Take a clear photo of your price list or rate card.", take_photo: "Take or choose a photo",
+      voice_help: "Say each item's name, price and stock. You can also choose a WhatsApp voice note.",
+      record: "Record", stop: "Stop", choose_voice: "Choose a voice note", recording: "Recording…",
+      ai_off: "AI for photos and voice notes is off right now. Type the list or use a sheet.",
+      ai_failed: "The AI couldn't read this file. Take a clearer photo or type the list.",
+      review_title: "Check, then save", review_help: "Yellow boxes are guesses. Please fix them.",
+      save_n: "Save {n} items", nothing_found: "No items found. Write them like the example.",
+      add_row: "+ Line",
+      links_title: "Share your link", shop_link: "Shop link", chat_link: "AI chat link",
+      shop_link_help: "Customers pick items on this link and order by themselves. Put it in your Instagram bio, Facebook page and WhatsApp status.",
+      chat_link_help: "The AI assistant answers questions in Urdu, Roman Urdu and English, and takes orders.",
+      copy: "Copy", share_wa: "Share on WhatsApp", open: "Open",
+      status_text: "Ordering is easy now! See our items and order here: {url}",
+      more_title: "More", m_results: "Results", m_usage: "Pricing and usage", m_settings: "Settings", m_inbox: "AI questions",
+      m_help: "Help", logout: "Log out",
+      settings_title: "Settings", language: "Language", confirm_method: "How should orders be confirmed?",
+      cm_link: "I'll send a link on WhatsApp (free)", cm_call: "Automatic call (not tested yet)", cm_none: "I'll decide myself",
+      courier_setting: "Courier", co_manual: "I book my own courier", co_soon: "Booking straight with couriers (PostEx and others) isn't available yet. We'll tell you here when it is.",
+      baseline: "Before, what % of your orders came back? (your guess)", return_cost: "How much do you lose on one return? (Rs)",
+      baseline_help: "This is only used to compare your results.",
+      usage_title: "Pricing and usage", plan_line1: "Your first {free} shipped orders every month are free.",
+      plan_line2: "After that, Rs {price} per shipped order.", plan_line3: "Never more than Rs {cap} in a month.",
+      plan_line4: "No setup fee, card or contract. You pay only for orders you ship; orders cancelled before shipping are free.",
+      this_month: "This month", shipped_n: "Shipped", free_left: "Free left", bill: "Bill", history_months: "Past months",
+      no_payment_yet: "We aren't taking any payment yet. We'll tell you before payments start.",
+      results_title: "Your results", results_help: "Only your real data. Estimates are marked as estimates.",
+      r_orders: "Total orders", r_shipped: "Shipped", r_delivered: "Delivered", r_returned: "Returned / refused",
+      r_rate: "Return rate", r_rate_before: "Before (your guess)", r_rate_now: "Now (real, {n} finished deliveries)",
+      r_cancel_before: "Customer cancelled before shipping", r_saved: "Estimated savings",
+      r_saved_help: "{n} cancelled × your return cost of Rs {cost}", r_saved_missing: "Add your return cost in Settings to see estimated savings.",
+      r_links: "Confirmation links", r_links_line: "{sent} sent · {opened} opened · {answered} answered",
+      r_first: "Sign-up to first order", r_minutes: "{n} minutes", r_none: "No data yet",
+      inbox_title: "AI questions", inbox_help: "When the AI can't answer a question, the chat comes here.",
+      inbox_empty: "No questions waiting.", takeover: "I'll reply", resume: "Hand back to the AI", reply_ph: "Write a reply…", send: "Send",
+      help_title: "Help", help_1: "Customers order from your shop link, or you paste a chat to create an order.",
+      help_2: "Every order's address and risk are checked. For risky orders, send a confirmation link on WhatsApp.",
+      help_3: "Book ready orders with your courier and tap Ship. Mark them delivered or returned when you know.",
+      help_4: "The Results page shows your real return rate.",
+    },
   };
 
   // Risk reasons arrive in English from risk.py; show them in the seller's language.
   const REASONS = {
-    "Order value adds return risk.": { roman: "Order ki raqam zyada hai.", ur: "آرڈر کی رقم زیادہ ہے۔" },
-    "No previous orders from this customer.": { roman: "Is customer ka pehla order hai.", ur: "اس کسٹمر کا پہلا آرڈر ہے۔" },
-    "Order was placed outside usual daytime hours.": { roman: "Order raat der se aaya.", ur: "آرڈر رات دیر سے آیا۔" },
-    "Several recent orders from this customer.": { roman: "Is customer ke 24 ghante mein kai orders.", ur: "اس کسٹمر کے 24 گھنٹے میں کئی آرڈر۔" },
-    "This phone had 2 or more refused or returned orders with this shop.": { roman: "Is number ke 2 ya zyada orders pehle wapas aaye.", ur: "اس نمبر کے 2 یا زیادہ آرڈر پہلے واپس آئے۔" },
-    "Past orders were refused or returned.": { roman: "Pehle orders wapas aaye thay.", ur: "پہلے آرڈر واپس آئے تھے۔" },
-    "Address flag: missing_house_number.": { roman: "Pate mein ghar number nahi.", ur: "پتے میں گھر نمبر نہیں۔" },
-    "Address flag: missing_city.": { roman: "Pate mein shehar nahi.", ur: "پتے میں شہر نہیں۔" },
-    "Address flag: landmark_only.": { roman: "Sirf nishani di, poora pata nahi.", ur: "صرف نشانی دی، پورا پتہ نہیں۔" },
-    "Address flag: too_short.": { roman: "Pata bohat chhota hai.", ur: "پتہ بہت چھوٹا ہے۔" },
-    "Address flag: digits_only.": { roman: "Pate mein sirf number hain.", ur: "پتے میں صرف نمبر ہیں۔" },
-    "Address flag: gibberish.": { roman: "Pata samajh nahi aaya.", ur: "پتہ سمجھ نہیں آیا۔" },
-    "No strong return-risk signals found.": { roman: "Koi khaas khatra nahi mila.", ur: "کوئی خاص خطرہ نہیں ملا۔" },
+    "Order value adds return risk.": { roman: "Order ki raqam zyada hai.", ur: "آرڈر کی رقم زیادہ ہے۔", en: "The order value is high." },
+    "No previous orders from this customer.": { roman: "Is customer ka pehla order hai.", ur: "اس کسٹمر کا پہلا آرڈر ہے۔", en: "This customer's first order." },
+    "Order was placed outside usual daytime hours.": { roman: "Order raat der se aaya.", ur: "آرڈر رات دیر سے آیا۔", en: "The order came in late at night." },
+    "Several recent orders from this customer.": { roman: "Is customer ke 24 ghante mein kai orders.", ur: "اس کسٹمر کے 24 گھنٹے میں کئی آرڈر۔", en: "Several orders from this customer in 24 hours." },
+    "This phone had 2 or more refused or returned orders with this shop.": { roman: "Is number ke 2 ya zyada orders pehle wapas aaye.", ur: "اس نمبر کے 2 یا زیادہ آرڈر پہلے واپس آئے۔", en: "2 or more orders from this number came back before." },
+    "Past orders were refused or returned.": { roman: "Pehle orders wapas aaye thay.", ur: "پہلے آرڈر واپس آئے تھے۔", en: "Past orders came back." },
+    "Address flag: missing_house_number.": { roman: "Pate mein ghar number nahi.", ur: "پتے میں گھر نمبر نہیں۔", en: "No house number in the address." },
+    "Address flag: missing_city.": { roman: "Pate mein shehar nahi.", ur: "پتے میں شہر نہیں۔", en: "No city in the address." },
+    "Address flag: landmark_only.": { roman: "Sirf nishani di, poora pata nahi.", ur: "صرف نشانی دی، پورا پتہ نہیں۔", en: "Only a landmark, not a full address." },
+    "Address flag: too_short.": { roman: "Pata bohat chhota hai.", ur: "پتہ بہت چھوٹا ہے۔", en: "The address is too short." },
+    "Address flag: digits_only.": { roman: "Pate mein sirf number hain.", ur: "پتے میں صرف نمبر ہیں۔", en: "The address is only numbers." },
+    "Address flag: gibberish.": { roman: "Pata samajh nahi aaya.", ur: "پتہ سمجھ نہیں آیا۔", en: "The address is not clear." },
+    "No strong return-risk signals found.": { roman: "Koi khaas khatra nahi mila.", ur: "کوئی خاص خطرہ نہیں ملا۔", en: "No clear risk found." },
   };
 
   const params = new URLSearchParams(location.search);
@@ -235,26 +330,38 @@
     const hit = REASONS[text];
     if (hit) return hit[lang] || hit.roman;
     const q = /^Address quality (?:is very low|is low|needs review)/.exec(text || "");
-    if (q) return lang === "ur" ? "پتہ واضح نہیں۔" : "Pata wazeh nahi.";
+    if (q) return { ur: "پتہ واضح نہیں۔", en: "The address is not clear." }[lang] || "Pata wazeh nahi.";
     const h = /^Customer history: (\d+) delivered, (\d+) refused\/returned/.exec(text || "");
-    if (h) return lang === "ur" ? `پہلے ${h[1]} پہنچے، ${h[2]} واپس آئے۔` : `Pehle ${h[1]} pohanche, ${h[2]} wapas aaye.`;
+    if (h) return { ur: `پہلے ${h[1]} پہنچے، ${h[2]} واپس آئے۔`, en: `Before: ${h[1]} delivered, ${h[2]} came back.` }[lang]
+      || `Pehle ${h[1]} pohanche, ${h[2]} wapas aaye.`;
     return text;
   }
+  const LANGS = ["roman", "ur", "en"];
+  const NAMES = { roman: "Roman Urdu", ur: "اردو", en: "English" };
+  const HTML_LANG = { roman: "ur-Latn", ur: "ur", en: "en" };
   function apply(next) {
-    lang = next === "ur" ? "ur" : "roman";
+    lang = LANGS.includes(next) ? next : "roman";
     localStorage.setItem("cs_lang", lang);
-    document.documentElement.lang = lang === "ur" ? "ur" : "en";
+    document.documentElement.lang = HTML_LANG[lang];
     document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
     document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
     document.querySelectorAll("[data-tp]").forEach((el) => { el.placeholder = t(el.dataset.tp); });
+    document.querySelectorAll("select[data-lang-pick]").forEach((el) => { el.value = lang; });
+  }
+  // Turn a <select> into the language picker; each language is shown in its own words.
+  function picker(el, onChange) {
+    el.setAttribute("data-lang-pick", "");
+    el.innerHTML = LANGS.map((l) => `<option value="${l}" lang="${HTML_LANG[l]}">${NAMES[l]}</option>`).join("");
+    el.value = lang;
+    el.onchange = () => { apply(el.value); if (onChange) onChange(lang); };
   }
   // Pages add their own strings: I18N.extend({roman: {...}, ur: {...}}).
-  function extend(more) { for (const l in more) Object.assign(S[l], more[l]); }
+  function extend(more) { for (const l in more) S[l] = Object.assign(S[l] || {}, more[l]); }
   window.I18N = {
-    t, reason, apply, extend,
+    t, reason, apply, extend, picker, LANGS,
     get lang() { return lang; },
     init(defaultLang) { apply(lang || defaultLang || "roman"); },
-    toggle() { apply(lang === "ur" ? "roman" : "ur"); },
+    tables: () => ({ S, REASONS }),  // for the key-parity test
     has: (l) => !!localStorage.getItem("cs_lang") || !!params.get("lang"),
   };
 })();

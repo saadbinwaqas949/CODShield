@@ -21,6 +21,16 @@
       sh_not_found: "یہ دکان نہیں ملی۔", sh_privacy: "آپ کا نمبر صرف اس دکان کو آرڈر کے لیے دکھایا جاتا ہے۔",
       sh_chat: "سوال ہے؟ AI سے پوچھیں",
     },
+    en: {
+      sh_cart: "{n} items · {total} — Continue", sh_pick: "Choose items", sh_details: "Your details",
+      sh_name: "Your name", sh_phone: "Mobile number", sh_address: "Full address (house number, street, area, city)",
+      sh_review: "Review order", sh_readback: "Check your order", sh_cod: "Pay cash when the parcel arrives (cash on delivery).",
+      sh_confirm: "Yes, place my order", sh_edit: "Change something", sh_done: "Thank you! We got your order",
+      sh_done_sub: "Order number {ref}. The shop will contact you soon. You may get a confirmation link on WhatsApp.",
+      sh_none: "This shop hasn't added any items yet.", sh_out: "Out of stock", sh_price_changed: "The price has changed. Check the new price and confirm again.",
+      sh_not_found: "Shop not found.", sh_privacy: "Your number is shown only to this shop, for this order.",
+      sh_chat: "Have a question? Ask the AI",
+    },
   });
   const { esc, api, errText, money, toast, busy, pname } = window.U;
   const t = (...a) => window.I18N.t(...a);
@@ -30,7 +40,7 @@
   let shop = null, cart = {}, quote = null, step = "pick";
   const form = { name: localStorage.getItem("cs_c_name") || "", phone: localStorage.getItem("cs_c_phone") || "", address: localStorage.getItem("cs_c_addr") || "" };
 
-  $("#lang").onclick = () => { window.I18N.toggle(); $("#lang").textContent = t("lang_switch"); draw(); };
+  window.I18N.picker($("#lang"), () => draw());
 
   const items = () => Object.entries(cart).filter(([, q]) => q > 0).map(([product_id, qty]) => ({ product_id, qty }));
   const count = () => items().reduce((s, i) => s + i.qty, 0);
@@ -116,7 +126,6 @@
     try {
       shop = await api(`/api/shop/${encodeURIComponent(slug)}`);
       window.I18N.init(shop.language);
-      $("#lang").textContent = t("lang_switch");
       draw();
     } catch (e) {
       window.I18N.init("roman");

@@ -177,6 +177,9 @@ def confirm_message(language, customer_name, shop, lines, total, url):
     if language == "ur":
         return (f"السلام علیکم {customer_name}! {shop} سے آپ کا آرڈر: {items}۔ "
                 f"کل رقم Rs {total} (کیش آن ڈیلیوری)۔ آرڈر کی تصدیق کے لیے یہ لنک کھولیں: {url}")
+    if language == "en":
+        return (f"Hello {customer_name}! Your order from {shop}: {items}. "
+                f"Total Rs {total} (cash on delivery). Please open this link to confirm your order: {url}")
     return (f"Assalam o alaikum {customer_name}! {shop} se aap ka order: {items}. "
             f"Kul Rs {total} (cash on delivery). Order pakka karne ke liye yeh link kholein: {url}")
 

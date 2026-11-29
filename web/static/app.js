@@ -12,10 +12,8 @@
   let importRows = null;   // product import review state
 
   // ---------- shell ----------
-  $("#lang").addEventListener("click", async () => {
-    window.I18N.toggle();
-    $("#lang").textContent = t("lang_switch");
-    if (me) api("/api/seller/settings", { method: "PUT", body: { language: window.I18N.lang } }).catch(() => {});
+  window.I18N.picker($("#lang"), (lang) => {
+    if (me) api("/api/seller/settings", { method: "PUT", body: { language: lang } }).catch(() => {});
     route();
   });
 
@@ -52,7 +50,6 @@
       try { await loadMe(); } catch (e) { return viewError(e); }
       if (!me) return localStorage.getItem("cs_seller") ? viewLogin() : viewSignup();
       if (!window.I18N.has()) window.I18N.apply(me.language);
-      $("#lang").textContent = t("lang_switch");
     }
     try {
       switch (parts[0]) {
@@ -572,8 +569,8 @@
       <form id="sf" class="stack" novalidate>
         <div class="card"><label for="sn">${esc(t("shop_name"))}</label><input id="sn" value="${esc(me.shop_name)}" maxlength="80">
           <label>${esc(t("language"))}</label>
-          <div class="btns two"><button type="button" class="btn ${window.I18N.lang === "ur" ? "" : "secondary"}" data-l="ur">اردو</button>
-          <button type="button" class="btn ${window.I18N.lang === "roman" ? "" : "secondary"}" data-l="roman">Roman Urdu</button></div></div>
+          <div class="btns three">${[["roman", "Roman Urdu"], ["ur", "اردو"], ["en", "English"]].map(([l, n]) =>
+            `<button type="button" class="btn ${window.I18N.lang === l ? "" : "secondary"}" data-l="${l}">${n}</button>`).join("")}</div></div>
         <div class="card"><h3>${esc(t("confirm_method"))}</h3>
           ${radio("cm", "link", "cm_link", me.confirm_method === "link")}${radio("cm", "none", "cm_none", me.confirm_method === "none")}
           ${radio("cm", "call", "cm_call", me.confirm_method === "call")}</div>
@@ -584,7 +581,7 @@
           <p class="small muted">${esc(t("baseline_help"))}</p></div>
         <button class="btn" id="ss">${esc(t("save"))}</button>
       </form>`, t("settings_title"), "more");
-    view.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { window.I18N.apply(b.dataset.l); $("#lang").textContent = t("lang_switch"); viewSettings(); }));
+    view.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { window.I18N.apply(b.dataset.l); viewSettings(); }));
     $("#sf").onsubmit = (ev) => {
       ev.preventDefault();
       busy($("#ss"), async () => {
@@ -667,6 +664,5 @@
 
   // ---------- start ----------
   window.I18N.init("roman");
-  $("#lang").textContent = t("lang_switch");
   route();
 })();
