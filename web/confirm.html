@@ -27,6 +27,11 @@
       cf_send_addr: "Naya pata bhejein", cf_no_calls: "Mujhe call na ki jaye", cf_thanks_confirmed: "Shukriya! Aap ka order pakka ho gaya.",
       cf_thanks_cancelled: "Order cancel kar diya gaya. Shukriya.", cf_thanks_changed_address: "Shukriya! Naya pata dukaan ko mil gaya.",
       cf_closed: "Is order ka faisla ho chuka hai.", cf_missing: "Yeh link durust nahi ya purana ho gaya.",
+      cf_pp_title: "Abhi advance payment karein (zaroori nahi)", cf_pp_help: "Pehle payment karne se aap ka order foran pakka ho jata hai.",
+      cf_pp_to: "Rs {amount} yahan bhejein:", cf_pp_ref: "Transaction reference", cf_pp_shot: "Payment ka screenshot",
+      cf_pp_send: "Payment ka saboot bhejein", cf_pp_sent: "Saboot bhej diya. Dukaan check kar ke order pakka karegi.",
+      cf_pp_hosted: "Rs {amount} online ada karein", cf_pp_test: "Test mode: asal paisa nahi katega", cf_pp_or: "Ya payment ke baghair:",
+      e_bad_image: "Photo chunein (JPG ya PNG, 3 MB tak)", e_reference_required: "Transaction reference likhein", e_not_offered: "Yeh option ab nahi", e_already_paid: "Payment pehle ho chuki", e_provider_error: "Payment service mein masla",
     },
     ur: {
       cf_title: "اپنا آرڈر پکا کریں", cf_hello: "{name}، {shop} سے آپ کا آرڈر:", cf_cod: "پارسل ملنے پر نقد ادائیگی کریں۔",
@@ -34,6 +39,11 @@
       cf_send_addr: "نیا پتہ بھیجیں", cf_no_calls: "مجھے کال نہ کی جائے", cf_thanks_confirmed: "شکریہ! آپ کا آرڈر پکا ہو گیا۔",
       cf_thanks_cancelled: "آرڈر منسوخ کر دیا گیا۔ شکریہ۔", cf_thanks_changed_address: "شکریہ! نیا پتہ دکان کو مل گیا۔",
       cf_closed: "اس آرڈر کا فیصلہ ہو چکا ہے۔", cf_missing: "یہ لنک درست نہیں یا پرانا ہو گیا۔",
+      cf_pp_title: "ابھی پیشگی ادائیگی کریں (ضروری نہیں)", cf_pp_help: "پہلے ادائیگی کرنے سے آپ کا آرڈر فوراً پکا ہو جاتا ہے۔",
+      cf_pp_to: "{amount} روپے یہاں بھیجیں:", cf_pp_ref: "ٹرانزیکشن ریفرنس", cf_pp_shot: "ادائیگی کا اسکرین شاٹ",
+      cf_pp_send: "ادائیگی کا ثبوت بھیجیں", cf_pp_sent: "ثبوت بھیج دیا۔ دکان چیک کر کے آرڈر پکا کرے گی۔",
+      cf_pp_hosted: "{amount} روپے آن لائن ادا کریں", cf_pp_test: "ٹیسٹ موڈ: اصل پیسہ نہیں کٹے گا", cf_pp_or: "یا ادائیگی کے بغیر:",
+      e_bad_image: "تصویر چنیں (JPG یا PNG، 3 MB تک)", e_reference_required: "ٹرانزیکشن ریفرنس لکھیں", e_not_offered: "یہ آپشن اب نہیں", e_already_paid: "ادائیگی پہلے ہو چکی", e_provider_error: "ادائیگی سروس میں مسئلہ",
     },
     en: {
       cf_title: "Confirm your order", cf_hello: "{name}, your order from {shop}:", cf_cod: "Pay cash when the parcel arrives.",
@@ -41,9 +51,14 @@
       cf_send_addr: "Send new address", cf_no_calls: "Please don't call me", cf_thanks_confirmed: "Thank you! Your order is confirmed.",
       cf_thanks_cancelled: "Your order has been cancelled. Thank you.", cf_thanks_changed_address: "Thank you! The shop has your new address.",
       cf_closed: "This order has already been decided.", cf_missing: "This link is wrong or too old.",
+      cf_pp_title: "Pay now in advance (optional)", cf_pp_help: "Paying in advance confirms your order at once.",
+      cf_pp_to: "Send Rs {amount} here:", cf_pp_ref: "Transaction reference", cf_pp_shot: "Screenshot of the payment",
+      cf_pp_send: "Send payment proof", cf_pp_sent: "Proof sent. The shop will check it and confirm your order.",
+      cf_pp_hosted: "Pay Rs {amount} online", cf_pp_test: "Test mode: no real money is taken", cf_pp_or: "Or without paying now:",
+      e_bad_image: "Choose a photo (JPG or PNG, up to 3 MB)", e_reference_required: "Write the transaction reference", e_not_offered: "This option is no longer available", e_already_paid: "Already paid", e_provider_error: "Payment service problem",
     },
   });
-  const { esc, api, errText, money, busy, pname } = window.U;
+  const { esc, api, errText, money, busy, pname, shrinkImage, toast } = window.U;
   const t = (...a) => window.I18N.t(...a);
   const $ = (s) => document.querySelector(s);
   const token = decodeURIComponent(location.pathname.split("/")[2] || "");
@@ -55,6 +70,44 @@
     view.innerHTML = `<div class="card stack center"><div style="font-size:3rem">${outcome === "cancelled" ? "👋" : "✅"}</div>
       <h1>${esc(t("cf_thanks_" + outcome))}</h1></div>`;
   }
+  function prepaidBox() {
+    const p = info.prepaid;
+    if (!p) return "";
+    const amount = money(p.amount).replace("Rs ", "");
+    if (p.state === "submitted") return `<p class="notice">${esc(t("cf_pp_sent"))}</p>`;
+    const body = p.method === "manual"
+      ? `<p class="small">${esc(t("cf_pp_to", { amount }))}</p><p><b>${esc(p.instructions)}</b></p>
+         <label for="pref">${esc(t("cf_pp_ref"))}</label><input id="pref" class="ltr" maxlength="80">
+         <label for="pshot">${esc(t("cf_pp_shot"))}</label><input id="pshot" type="file" accept="image/*">
+         <button class="btn secondary" id="psend" style="margin-top:10px">${esc(t("cf_pp_send"))}</button>`
+      : `${p.test ? `<p class="small notice warn">${esc(t("cf_pp_test"))}</p>` : ""}
+         <button class="btn secondary" id="phost">💳 ${esc(t("cf_pp_hosted", { amount }))}</button>`;
+    return `<div class="card stack" style="border-color:var(--brand)"><h2>${esc(t("cf_pp_title"))}</h2>
+      <p class="small muted">${esc(t("cf_pp_help"))}</p>${body}</div><p class="small muted">${esc(t("cf_pp_or"))}</p>`;
+  }
+
+  function bindPrepaid() {
+    if ($("#psend")) $("#psend").onclick = (ev) => busy(ev.currentTarget, async () => {
+      const file = $("#pshot").files[0];
+      if (!file) return toast(t("e_bad_image"), true);
+      try {
+        const blob = await shrinkImage(file, 1600, 0.85);
+        await api(`/api/confirm/${encodeURIComponent(token)}/prepaid/manual?reference=${encodeURIComponent($("#pref").value.trim())}`,
+                  { raw: blob, type: "image/jpeg" });
+        info.prepaid.state = "submitted"; draw();
+      } catch (err) { const el = $("#err"); el.textContent = errText(err); el.classList.remove("hidden"); }
+    });
+    if ($("#phost")) $("#phost").onclick = (ev) => busy(ev.currentTarget, async () => {
+      try {
+        const start = await api(`/api/confirm/${encodeURIComponent(token)}/prepaid/start`, { body: {} });
+        if (start.kind === "redirect") { window.location.href = start.url; return; }
+        const f = document.createElement("form"); f.method = "post"; f.action = start.url;
+        for (const [k, v] of Object.entries(start.fields)) { const i = document.createElement("input"); i.type = "hidden"; i.name = k; i.value = v; f.appendChild(i); }
+        document.body.appendChild(f); f.submit();
+      } catch (err) { const el = $("#err"); el.textContent = errText(err); el.classList.remove("hidden"); }
+    });
+  }
+
   function draw() {
     window.I18N.apply(window.I18N.lang);
     $("#title").textContent = info.shop_name;
@@ -65,7 +118,7 @@
       <hr><div class="row"><b class="grow">${esc(t("total"))}</b><b class="ltr" style="flex:0 0 auto">${esc(money(info.total))}</b></div>
       <p class="small">${esc(t("cf_cod"))}</p>
       <dl class="kv"><dt>${esc(t("address"))}</dt><dd>${esc(info.address)}</dd></dl>
-      ${info.state === "open" ? `
+      ${info.state === "open" ? `${prepaidBox()}
         <button class="btn" data-a="confirm">${esc(t("cf_yes"))}</button>
         <button class="btn secondary" id="ca">${esc(t("cf_addr"))}</button>
         <div id="addr" class="hidden"><label for="na">${esc(t("cf_new_addr"))}</label><textarea id="na" style="min-height:90px" maxlength="400"></textarea>
@@ -74,6 +127,7 @@
         <label class="row tight" style="font-weight:500"><input type="checkbox" id="nc" style="width:22px;min-height:22px;flex:0 0 22px"> <span class="grow">${esc(t("cf_no_calls"))}</span></label>
         <p class="notice bad hidden" id="err"></p>` : `<p class="notice">${esc(t("cf_closed"))}</p>`}</div>`;
     if ($("#ca")) $("#ca").onclick = () => $("#addr").classList.toggle("hidden");
+    bindPrepaid();
     view.querySelectorAll("[data-a]").forEach((b) => (b.onclick = (e) => busy(e.currentTarget, async () => {
       const body = { answer: b.dataset.a, no_calls: $("#nc").checked };
       if (b.dataset.a === "change_address") body.new_address = $("#na").value.trim();

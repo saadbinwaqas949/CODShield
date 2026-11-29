@@ -60,6 +60,10 @@
         case "links": return viewLinks();
         case "more": return viewMore();
         case "settings": return viewSettings();
+        case "connections": return await viewConnections();
+        case "courier": return await viewCourier(parts[1]);
+        case "prepaid": return await viewPrepaid();
+        case "sync": return await viewSync();
         case "usage": return await viewUsage();
         case "results": return await viewResults();
         case "inbox": return parts[1] ? await viewThread(parts[1]) : await viewInbox();
@@ -189,6 +193,12 @@
     return "";
   }
 
+  function payPill(o) {
+    if (o.payment_mode === "prepaid") return `<span class="pill ok">${esc(t("pill_prepaid"))}</span>`;
+    if (o.prepaid_status === "submitted") return `<span class="pill warn">${esc(t("pill_proof"))}</span>`;
+    return "";
+  }
+
   function orderCard(o) {
     const risk = o.risk_level ? `<span class="pill ${RISK_PILL[o.risk_level]}">${esc(t("r_" + o.risk_level))}</span>` : "";
     const reasons = (o.risk_level && o.risk_level !== "low" && o.reasons.length)
@@ -197,7 +207,7 @@
       <div class="head"><a href="#/order/${o.id}"><b>${esc(o.customer_name || "—")}</b></a><span class="amt ltr">${esc(money(o.total))}</span></div>
       <div class="items">${itemsLine(o.items)}</div>
       <div class="small muted">${esc([o.area, o.city].filter(Boolean).join("، ") || o.address)} · ${esc(ago(o.created_at))} · ${esc(t("src_" + o.source))}</div>
-      <div class="row tight" style="margin-top:6px;gap:6px;flex-wrap:wrap"><span class="pill ${STATUS_PILL[o.status] || ""}">${esc(t("s_" + o.status))}</span>${risk}</div>
+      <div class="row tight" style="margin-top:6px;gap:6px;flex-wrap:wrap"><span class="pill ${STATUS_PILL[o.status] || ""}">${esc(t("s_" + o.status))}</span>${risk}${payPill(o)}</div>
       ${reasons}${confirmLine(o)}
       <div class="btns">${actionsFor(o)}</div>
     </article>`;
@@ -271,8 +281,10 @@
     wrap.style.cssText = "position:fixed;inset:auto 0 0 0;z-index:30;border-radius:18px 18px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto;box-shadow:0 -8px 30px rgba(0,0,0,.2)";
     wrap.innerHTML = `<h2>${esc(t("ship_title"))}</h2>
       ${manual ? `<p class="small muted">${esc(t("ship_manual_help"))}</p>
-      <div class="grid2"><div><label for="cn">${esc(t("courier_name"))}</label><input id="cn" maxlength="60" placeholder="TCS / Leopards / M&P" value="${esc(localStorage.getItem("cs_courier") || "")}"></div>
+      <div class="grid2"><div><label for="cn">${esc(t("courier_name"))}</label><input id="cn" maxlength="60" list="couriers" placeholder="TCS / Leopards / M&P" value="${esc(localStorage.getItem("cs_courier") || "")}">
+        <datalist id="couriers">${["TCS", "Leopards", "PostEx", "Trax", "M&P"].map((n) => `<option value="${n}">`).join("")}</datalist></div>
       <div><label for="tn">${esc(t("tracking_no"))}</label><input id="tn" maxlength="60" class="ltr"></div></div>` : ""}
+      ${manual ? "" : `<p><b>${esc(COURIER_NAMES[me.courier] || me.courier)}</b></p>`}
       <p class="notice small">${esc(shipCostLine())}</p>
       <div class="btns two"><button class="btn secondary" id="no">${esc(t("cancel"))}</button><button class="btn" id="yes">${esc(t("ship_now"))}</button></div>`;
     document.body.appendChild(wrap);
@@ -287,6 +299,37 @@
       try { const r = await api(`/api/seller/orders/${id}/ship`, { body }); me.usage = r.usage; wrap.remove(); toast(t("saved")); route(); }
       catch (e) { toast(errText(e), true); }
     });
+  }
+
+  function deliveryCard(o) {
+    const d = o.delivery;
+    const events = (o.tracking || []).map((e) => `<li>${esc(e.status)} <span class="muted small">· ${esc(ago(e.at))}</span></li>`).join("");
+    return `<div class="card"><dl class="kv"><dt>${esc(t("courier"))}</dt><dd>${esc(d.courier)}</dd>
+        ${d.tracking_no ? `<dt>${esc(t("tracking"))}</dt><dd class="ltr">${esc(d.tracking_no)}</dd>` : ""}
+        ${d.courier_status ? `<dt>${esc(t("tr_status"))}</dt><dd><b>${esc(d.courier_status)}</b></dd>` : ""}</dl>
+      ${d.poll_error ? `<p class="notice bad small">${esc(t("tr_error", { e: d.poll_error }))}</p>` : ""}
+      <div class="btns two">${d.api && o.status === "dispatched" ? `<button class="btn secondary" id="trk">🔄 ${esc(t("tr_refresh"))}</button>` : ""}
+        ${d.can_label ? `<a class="btn secondary" href="/api/seller/orders/${o.id}/label" target="_blank" rel="noopener">🏷️ ${esc(t("tr_label"))}</a>` : ""}</div>
+      ${events ? `<h3 style="margin-top:12px">${esc(t("tr_updates"))}</h3><ul class="reasons">${events}</ul>` : ""}</div>`;
+  }
+
+  function prepaidCard(o) {
+    const p = o.prepaid;
+    let body = "";
+    if (p.status === "submitted") {
+      body = `<p class="notice warn">${esc(t("pp_submitted"))}</p>
+        <dl class="kv"><dt>${esc(t("pp_ref"))}</dt><dd class="ltr">${esc(p.reference || "")}</dd><dt>${esc(t("total"))}</dt><dd class="ltr">${esc(money(p.amount))}</dd></dl>
+        ${p.has_proof ? `<p><a href="/api/seller/orders/${o.id}/prepaid/proof" target="_blank" rel="noopener">${esc(t("pp_proof"))}</a></p>` : ""}
+        <div class="btns two"><button class="btn" data-pp="received">✅ ${esc(t("pp_received"))}</button>
+          <button class="btn danger" data-pp="not_received">${esc(t("pp_not_received"))}</button></div>`;
+    } else if (p.status === "paid") {
+      body = `<p class="notice ${p.test ? "warn" : "ok"}">${esc(t(p.test ? "pp_test" : "pp_paid"))}</p>`;
+    } else if (p.status === "rejected") {
+      body = `<p class="muted">${esc(t("pp_rejected"))}</p>`;
+    } else {
+      body = `<p class="muted small">${esc(p.method)} · ${esc(p.status)}</p>`;
+    }
+    return `<div class="card"><h3>${esc(t("pp_title"))}</h3>${body}</div>`;
   }
 
   async function viewOrder(id) {
@@ -314,10 +357,17 @@
         <a class="btn secondary" href="https://wa.me/${esc(phone.replace("+", ""))}" target="_blank" rel="noopener">💬 ${esc(t("a_whatsapp"))}</a></div>` : ""}
       </div>
       ${o.reasons.length ? `<div class="card"><h3>${esc(t("risk"))} <span class="muted small ltr">${o.risk_score ?? ""}</span></h3><ul class="reasons">${o.reasons.map((r) => `<li>${esc(window.I18N.reason(r))}</li>`).join("")}</ul></div>` : ""}
-      ${o.delivery ? `<div class="card"><dl class="kv"><dt>${esc(t("courier"))}</dt><dd>${esc(o.delivery.courier)}</dd>
-        ${o.delivery.tracking_no ? `<dt>${esc(t("tracking"))}</dt><dd class="ltr">${esc(o.delivery.tracking_no)}</dd>` : ""}</dl></div>` : ""}
+      ${o.prepaid ? prepaidCard(o) : ""}
+      ${o.delivery ? deliveryCard(o) : ""}
       <div class="card"><h3>${esc(t("history"))}</h3><ul class="reasons">${hist}</ul></div>`, `#${o.ref}`, "orders");
     bindOrderActions(view);
+    if ($("#trk")) $("#trk").onclick = (ev) => busy(ev.currentTarget, async () => {
+      try { await api(`/api/seller/orders/${o.id}/track`, { body: {} }); route(); } catch (e) { toast(errText(e), true); }
+    });
+    view.querySelectorAll("[data-pp]").forEach((b) => (b.onclick = (ev) => busy(ev.currentTarget, async () => {
+      try { await api(`/api/seller/orders/${o.id}/prepaid`, { body: { decision: b.dataset.pp } }); toast(t("saved")); route(); }
+      catch (e) { toast(errText(e), true); }
+    })));
     if (o.status === "created" || o.status === "scoring") pollTimer = setInterval(() => { if (location.hash.startsWith("#/order/")) route(); }, 3000);
   }
 
@@ -557,6 +607,7 @@
     render(`<h1>${esc(t("more_title"))}</h1><div class="btns">
       ${item("#/results", "m_results")}${item("#/usage", "m_usage")}
       ${item("#/inbox", "m_inbox", me.counts.inbox ? `<span class="pill bad">${me.counts.inbox}</span>` : "›")}
+      ${item("#/connections", "m_connections")}${item("#/sync", "m_sync")}
       ${item("#/settings", "m_settings")}${item("#/help", "m_help")}
       <button class="btn ghost" id="out">${esc(t("logout"))}</button></div>`, me.shop_name, "more");
     $("#out").onclick = async () => { await api("/api/seller/logout", { body: {} }).catch(() => {}); me = null; go("#/login"); };
@@ -574,8 +625,8 @@
         <div class="card"><h3>${esc(t("confirm_method"))}</h3>
           ${radio("cm", "link", "cm_link", me.confirm_method === "link")}${radio("cm", "none", "cm_none", me.confirm_method === "none")}
           ${radio("cm", "call", "cm_call", me.confirm_method === "call")}</div>
-        <div class="card"><h3>${esc(t("courier_setting"))}</h3>
-          ${radio("co", "manual", "co_manual", true)}<p class="small muted">${esc(t("co_soon"))}</p></div>
+        <a class="card row" href="#/connections" style="text-decoration:none;color:inherit"><span class="grow"><b>${esc(t("courier_setting"))}</b><br>
+          <span class="small muted">${esc(COURIER_NAMES[me.courier] || me.courier)}</span></span><span>›</span></a>
         <div class="card"><label for="bl">${esc(t("baseline"))}</label><input id="bl" inputmode="numeric" value="${esc(me.baseline_return_pct ?? "")}" placeholder="25">
           <label for="rc">${esc(t("return_cost"))}</label><input id="rc" inputmode="numeric" value="${esc(me.return_cost_rs ?? "")}" placeholder="400">
           <p class="small muted">${esc(t("baseline_help"))}</p></div>
@@ -588,7 +639,6 @@
         const num = (v) => (v.trim() === "" ? null : Number(v));
         const body = { shop_name: $("#sn").value.trim(), language: window.I18N.lang,
           confirm_method: view.querySelector('input[name="cm"]:checked').value,
-          courier: view.querySelector('input[name="co"]:checked').value,
           baseline_return_pct: num($("#bl").value), return_cost_rs: num($("#rc").value) };
         try { await api("/api/seller/settings", { method: "PUT", body }); await loadMe(); toast(t("saved")); go("#/more"); }
         catch (e) { toast(errText(e), true); }
@@ -597,7 +647,7 @@
   }
 
   async function viewUsage() {
-    const u = await api("/api/seller/usage");
+    const [u, b] = await Promise.all([api("/api/seller/usage"), api("/api/seller/bills")]);
     const p = u.plan, m = u.month;
     render(`<p><a href="#/more">← ${esc(t("back"))}</a></p><h1>${esc(t("usage_title"))}</h1>
       <div class="card"><ul class="reasons" style="color:var(--ink);font-size:1rem">
@@ -607,10 +657,56 @@
         <div class="stat"><b>${m.shipped}</b><span class="small muted">${esc(t("shipped_n"))}</span></div>
         <div class="stat"><b>${m.free_left}</b><span class="small muted">${esc(t("free_left"))}</span></div></div>
         <hr><p class="row"><b>${esc(t("bill"))}</b><b class="ltr" style="text-align:end">${esc(money(m.bill_rs))}</b></p>
-        <p class="notice small">${esc(t("no_payment_yet"))}</p></div>
+        ${b.enabled ? "" : `<p class="notice small">${esc(t("no_payment_yet"))}</p>`}</div>
+      ${b.enabled && b.bills.length ? billsCard(b) : ""}
       ${u.history.length ? `<div class="card"><h3>${esc(t("history_months"))}</h3>${u.history.map((h) =>
         `<p class="row"><span class="ltr">${esc(h.month)}</span><span>${h.shipped}</span><span class="ltr" style="text-align:end">${esc(money(h.bill_rs))}</span></p>`).join("")}</div>` : ""}`,
       t("usage_title"), "more");
+    bindBills();
+  }
+
+  function billsCard(b) {
+    const state = { paid: "bill_paid", submitted: "bill_submitted", running: "bill_running", open: "bill_open" };
+    return `<div class="card"><h2>${esc(t("bill_title"))}</h2>${b.bills.map((x) => `<div class="card" style="margin:10px 0">
+      <p class="row"><b class="ltr">${esc(x.month)}</b><b class="ltr" style="text-align:end">${esc(money(x.bill_rs))}</b></p>
+      <span class="pill ${x.state === "paid" ? "ok" : x.state === "open" ? "warn" : "info"}">${esc(t(state[x.state]))}</span>
+      ${x.test_payment ? `<p class="small muted">${esc(t("bill_test_paid"))}</p>` : ""}
+      ${x.last && x.last.status === "rejected" ? `<p class="small notice bad">${esc(t("bill_rejected", { note: x.last.note || "" }))}</p>` : ""}
+      ${x.state === "open" ? `<div class="stack" style="margin-top:10px">
+        ${b.methods.includes("manual") ? `<p class="small">${esc(t("bill_pay_to", { to: b.pay_to }))}</p>
+          <label>${esc(t("bill_ref"))}</label><input class="ltr" data-ref="${esc(x.month)}" maxlength="80">
+          <label>${esc(t("bill_screenshot"))}</label><input type="file" accept="image/*" data-shot="${esc(x.month)}">
+          <button class="btn secondary" data-send="${esc(x.month)}">${esc(t("bill_send"))}</button>` : ""}
+        ${b.methods.filter((m) => m !== "manual").map((m) => `<button class="btn" data-pay="${esc(x.month)}" data-m="${m}">${esc(t("bill_pay_" + m))}</button>`).join("")}
+      </div>` : ""}</div>`).join("")}</div>`;
+  }
+
+  function submitHosted(start) {
+    if (start.kind === "redirect") { window.location.href = start.url; return; }
+    const f = document.createElement("form");
+    f.method = "post"; f.action = start.url;
+    for (const [k, v] of Object.entries(start.fields)) {
+      const i = document.createElement("input"); i.type = "hidden"; i.name = k; i.value = v; f.appendChild(i);
+    }
+    document.body.appendChild(f); f.submit();
+  }
+
+  function bindBills() {
+    view.querySelectorAll("[data-send]").forEach((btn) => (btn.onclick = (ev) => busy(ev.currentTarget, async () => {
+      const month = btn.dataset.send;
+      const file = view.querySelector(`[data-shot="${month}"]`).files[0];
+      const ref = view.querySelector(`[data-ref="${month}"]`).value.trim();
+      if (!file) return toast(t("e_bad_image"), true);
+      try {
+        const blob = await shrinkImage(file, 1600, 0.85);
+        await api(`/api/seller/bills/${month}/manual?reference=${encodeURIComponent(ref)}`, { raw: blob, type: "image/jpeg" });
+        toast(t("bill_sent")); route();
+      } catch (e) { toast(errText(e), true); }
+    })));
+    view.querySelectorAll("[data-pay]").forEach((btn) => (btn.onclick = (ev) => busy(ev.currentTarget, async () => {
+      try { submitHosted(await api(`/api/seller/bills/${btn.dataset.pay}/start`, { body: { method: btn.dataset.m } })); }
+      catch (e) { toast(errText(e), true); }
+    })));
   }
 
   async function viewResults() {
@@ -628,6 +724,10 @@
           <p class="small muted">${esc(t("r_saved_help", { n: r.cancelled_by_customer_before_shipping, cost: r.return_cost_rs }))}</p>`
           : `<p class="small muted">${esc(t("r_saved_missing"))}</p>`}</div>
       <div class="card"><h3>${esc(t("r_links"))}</h3><p>${esc(t("r_links_line", r.links))}</p></div>
+      ${r.prepaid && r.prepaid.offered ? `<div class="card"><h3>${esc(t("rp_title"))}</h3>
+        <p>${esc(t("rp_line", { offered: r.prepaid.offered, paid: r.prepaid.paid, pct: (r.prepaid.conversion_pct ?? 0) + "%" }))}</p>
+        <p class="small muted">${esc(t("rp_returns", { p: r.prepaid.prepaid.return_rate_pct == null ? "—" : r.prepaid.prepaid.return_rate_pct + "%",
+          c: r.prepaid.cod.return_rate_pct == null ? "—" : r.prepaid.cod.return_rate_pct + "%" }))}</p></div>` : ""}
       <div class="card"><h3>${esc(t("r_first"))}</h3><p>${r.minutes_to_first_order == null ? esc(t("r_none")) : esc(t("r_minutes", { n: r.minutes_to_first_order }))}</p></div>`,
       t("results_title"), "more");
   }
@@ -655,6 +755,198 @@
     if ($("#to")) $("#to").onclick = (ev) => busy(ev.currentTarget, () => act("takeover"));
     if ($("#rs")) $("#rs").onclick = (ev) => busy(ev.currentTarget, () => act("resume"));
     if ($("#rf")) $("#rf").onsubmit = (ev) => { ev.preventDefault(); const text = $("#rt").value.trim(); if (text) act("reply", { text }); };
+  }
+
+  // ---------- connections: couriers, prepaid, SMS ----------
+  const COURIER_NAMES = { manual: "Apna courier", sandbox: "Sandbox courier", tcs: "TCS", leopards: "Leopards", postex: "PostEx", trax: "Trax", mnp: "M&P" };
+  const FIELD = { client_id: "Client ID", client_secret: "Client secret", username: "Username", password: "Password",
+    account_no: "Account number", cost_center_code: "Cost center code", shipper_name: "Shipper name", pickup_address: "Pickup address",
+    pickup_city: "Pickup city", pickup_mobile: "Pickup mobile", service_code: "Service code (O = overnight)", weight_kg: "Default weight (kg)",
+    api_key: "API key", api_password: "API password", origin_city: "Origin city ID", shipper_phone: "Shipper phone",
+    shipper_address: "Shipper address", shipper_email: "Shipper email", weight_grams: "Default weight (grams)", token: "API token",
+    pickup_address_code: "Pickup address code", base_url: "API address (from M&P)", tracking_id: "Tracking ID (from M&P)",
+    location_id: "Location ID", service: "Service", merchant_id: "Merchant ID", integrity_salt: "Integrity salt",
+    secret_key: "Secret key", webhook_secret: "Webhook shared secret" };
+  const modeLabel = (m) => t({ fake: "con_mode_fake", sandbox: "con_mode_sandbox", live: "con_mode_live" }[m] || m);
+  const choice = (name, value, label, on) => `<label class="card row tight" style="margin:8px 0;font-weight:500;cursor:pointer">
+      <input type="radio" name="${name}" value="${esc(value)}" ${on ? "checked" : ""} style="width:22px;min-height:22px;flex:0 0 22px"> <span class="grow">${esc(label)}</span></label>`;
+
+  async function viewConnections() {
+    const c = await api("/api/seller/connections");
+    const bookable = c.couriers.filter((x) => x.saved && x.can_book);
+    render(`<p><a href="#/more">← ${esc(t("back"))}</a></p><h1>${esc(t("con_title"))}</h1>
+      <div class="card"><h3>${esc(t("con_booking"))}</h3>
+        ${choice("bk", "manual", t("con_booking_manual"), c.courier === "manual" || c.courier === "sandbox")}
+        ${bookable.map((x) => choice("bk", x.code, `${x.name} · ${modeLabel(x.saved.mode)}`, c.courier === x.code)).join("")}</div>
+      <h2>${esc(t("con_couriers"))}</h2>
+      ${c.couriers.map((x) => `<a class="card row" href="#/courier/${x.code}" style="text-decoration:none;color:inherit">
+        <span class="grow"><b>${esc(x.name)}</b><br><span class="small muted">${esc(x.saved ? `${t("con_saved")} · ${modeLabel(x.saved.mode)}` : t("con_not_saved"))}</span>
+        ${x.saved && x.saved.last_error ? `<br><span class="small" style="color:var(--bad)">${esc(t("con_last_error", { e: x.saved.last_error }))}</span>` : ""}</span>
+        <span>›</span></a>`).join("")}
+      <div class="card"><h3>${esc(t("con_sms"))}</h3><p class="small muted">${esc(t("con_sms_help"))}</p>
+        ${c.sms.mode === "fake" ? `<p class="small notice">${esc(t("con_sms_test"))}</p>` : ""}
+        <div class="btns two"><button class="btn ${c.sms.enabled ? "" : "secondary"}" data-sms="1">${esc(t("con_on"))}</button>
+          <button class="btn ${c.sms.enabled ? "secondary" : ""}" data-sms="0">${esc(t("con_off"))}</button></div></div>
+      <a class="card row" href="#/prepaid" style="text-decoration:none;color:inherit"><span class="grow"><b>${esc(t("con_prepaid"))}</b><br>
+        <span class="small muted">${esc(c.prepaid ? t("con_prepaid_" + c.prepaid.provider) : t("con_prepaid_off"))}</span></span><span>›</span></a>`,
+      t("con_title"), "more");
+    view.querySelectorAll('input[name="bk"]').forEach((r) => (r.onchange = async () => {
+      try { await api("/api/seller/settings", { method: "PUT", body: { courier: r.value } }); await loadMe(); toast(t("saved")); }
+      catch (e) { toast(errText(e), true); route(); }
+    }));
+    view.querySelectorAll("[data-sms]").forEach((b) => (b.onclick = (ev) => busy(ev.currentTarget, async () => {
+      try { await api("/api/seller/connections/sms", { method: "PUT", body: { enabled: b.dataset.sms === "1" } }); route(); }
+      catch (e) { toast(errText(e), true); }
+    })));
+  }
+
+  async function viewCourier(code) {
+    const c = await api("/api/seller/connections");
+    const x = c.couriers.find((k) => k.code === code);
+    if (!x) return go("#/connections");
+    const s = x.saved || { mode: "fake", config: {}, secrets: {} };
+    const field = (f, secret) => `<label for="f_${f}">${esc(FIELD[f] || f)}${x.required_config.includes(f) ? " *" : ""}</label>
+      <input id="f_${f}" data-f="${f}" data-secret="${secret ? 1 : 0}" class="ltr" ${secret ? 'type="password" autocomplete="new-password"' : ""}
+        value="${secret ? "" : esc(s.config[f] ?? "")}" placeholder="${esc(secret ? s.secrets[f] || "" : "")}" maxlength="300">`;
+    render(`<p><a href="#/connections">← ${esc(t("back"))}</a></p><h1>${esc(x.name)}</h1>
+      ${x.can_book ? "" : `<p class="notice">${esc(t("con_cannot_book"))}</p>`}
+      <form id="cf" class="card" novalidate>
+        <label for="md">${esc(t("con_mode"))}</label>
+        <select id="md">${x.modes.map((m) => `<option value="${m}" ${m === s.mode ? "selected" : ""} ${m === "live" && !x.live_switched_on ? "disabled" : ""}>${esc(modeLabel(m))}</option>`).join("")}</select>
+        ${x.live_switched_on ? "" : `<p class="small muted">${esc(t("con_live_off"))}</p>`}
+        ${x.config_fields.map((f) => field(f, false)).join("")}
+        <h3 style="margin-top:16px">${esc(t("con_secret"))}</h3>
+        ${x.secret_fields.map((f) => field(f, true)).join("")}
+        ${x.saved ? `<p class="small muted">${esc(t("con_keep"))}</p>` : ""}
+        <div class="btns"><button class="btn" id="sv">${esc(t("save"))}</button></div>
+      </form>
+      ${x.saved ? `<div class="card stack">
+        ${x.saved.last_ok_at ? `<p class="small">✓ ${esc(t("con_last_ok", { t: ago(x.saved.last_ok_at) }))}</p>` : ""}
+        ${x.saved.last_error ? `<p class="small notice bad">${esc(t("con_last_error", { e: x.saved.last_error }))}</p>` : ""}
+        <button class="btn secondary" id="tst">${esc(t("con_test"))}</button>
+        ${x.saved.hook_url ? `<label>${esc(t("con_hook"))}</label><div class="row"><input class="ltr grow" readonly value="${esc(x.saved.hook_url)}">
+          <button class="btn small secondary" id="cph" type="button">${esc(t("copy"))}</button></div>` : ""}
+        <button class="btn danger" id="rm">${esc(t("con_remove"))}</button></div>` : ""}
+      <details class="card"><summary>${esc(t("con_source"))}</summary><p class="small">${esc(x.source)}</p>
+        <h4>${esc(t("con_unverified"))}</h4><ul class="reasons">${x.unverified.map((u) => `<li>${esc(u)}</li>`).join("")}</ul></details>`,
+      x.name, "more");
+    $("#cf").onsubmit = (ev) => {
+      ev.preventDefault();
+      busy($("#sv"), async () => {
+        const body = { mode: $("#md").value, config: {}, secrets: {} };
+        view.querySelectorAll("[data-f]").forEach((i) => {
+          const v = i.value.trim();
+          if (i.dataset.secret === "1") { if (v) body.secrets[i.dataset.f] = v; } else if (v) body.config[i.dataset.f] = v;
+        });
+        try { await api(`/api/seller/connections/courier/${code}`, { method: "PUT", body }); toast(t("saved")); route(); }
+        catch (e) { toast(errText(e), true); }
+      });
+    };
+    if ($("#tst")) $("#tst").onclick = (ev) => busy(ev.currentTarget, async () => {
+      try { await api(`/api/seller/connections/courier/${code}/test`, { body: {} }); toast(t("con_test_ok")); route(); }
+      catch (e) { toast(errText(e), true); route(); }
+    });
+    if ($("#cph")) $("#cph").onclick = () => copy(x.saved.hook_url);
+    if ($("#rm")) $("#rm").onclick = (ev) => {
+      if (!window.confirm(t("con_remove_q"))) return;
+      busy(ev.currentTarget, async () => { await api(`/api/seller/connections/courier/${code}`, { method: "DELETE" }); await loadMe(); go("#/connections"); });
+    };
+  }
+
+  async function viewPrepaid() {
+    const c = await api("/api/seller/connections");
+    const p = c.prepaid || { provider: null, mode: "fake", config: {}, secrets: {} };
+    const SECRETS = { jazzcash: ["merchant_id", "password", "integrity_salt"], safepay: ["api_key", "secret_key", "webhook_secret"] };
+    render(`<p><a href="#/connections">← ${esc(t("back"))}</a></p><h1>${esc(t("con_prepaid"))}</h1>
+      <p class="small muted">${esc(t("con_prepaid_help"))}</p>
+      <form id="pf" novalidate>
+        ${choice("pv", "", t("con_prepaid_off"), !p.provider)}${choice("pv", "manual", t("con_prepaid_manual"), p.provider === "manual")}
+        ${choice("pv", "jazzcash", t("con_prepaid_jazzcash"), p.provider === "jazzcash")}${choice("pv", "safepay", t("con_prepaid_safepay"), p.provider === "safepay")}
+        <div class="card" id="pm"></div>
+        <div class="btns"><button class="btn" id="psv">${esc(t("save"))}</button></div></form>`, t("con_prepaid"), "more");
+    const box = $("#pm");
+    const draw = () => {
+      const v = view.querySelector('input[name="pv"]:checked').value;
+      box.classList.toggle("hidden", !v);
+      if (v === "manual") {
+        box.innerHTML = `<label for="ins">${esc(t("con_instructions"))}</label><textarea id="ins" maxlength="400" style="min-height:90px">${esc(p.config.instructions || "")}</textarea>`;
+      } else if (v) {
+        box.innerHTML = `<label for="pmd">${esc(t("con_mode"))}</label><select id="pmd">${["fake", "sandbox", "live"].map((m) =>
+          `<option value="${m}" ${m === p.mode ? "selected" : ""}>${esc(modeLabel(m))}</option>`).join("")}</select>
+          <h3 style="margin-top:16px">${esc(t("con_secret"))}</h3>${SECRETS[v].map((f) => `<label>${esc(FIELD[f])}</label>
+          <input data-ps="${f}" type="password" class="ltr" autocomplete="new-password" placeholder="${esc(p.provider === v ? p.secrets[f] || "" : "")}">`).join("")}
+          ${p.provider === v ? `<p class="small muted">${esc(t("con_keep"))}</p>` : ""}`;
+      }
+    };
+    view.querySelectorAll('input[name="pv"]').forEach((r) => (r.onchange = draw));
+    draw();
+    $("#pf").onsubmit = (ev) => {
+      ev.preventDefault();
+      busy($("#psv"), async () => {
+        const provider = view.querySelector('input[name="pv"]:checked').value || null;
+        const body = { provider, mode: $("#pmd") ? $("#pmd").value : "fake", instructions: $("#ins") ? $("#ins").value.trim() : "", secrets: {} };
+        view.querySelectorAll("[data-ps]").forEach((i) => { if (i.value.trim()) body.secrets[i.dataset.ps] = i.value.trim(); });
+        try { await api("/api/seller/connections/prepaid", { method: "PUT", body }); toast(t("saved")); go("#/connections"); }
+        catch (e) { toast(errText(e), true); }
+      });
+    };
+  }
+
+  // ---------- sheets and CSV ----------
+  async function viewSync() {
+    const c = await api("/api/seller/connections");
+    const sh = c.sheets;
+    const link = sh.spreadsheet_id ? `https://docs.google.com/spreadsheets/d/${sh.spreadsheet_id}/edit` : "";
+    render(`<p><a href="#/more">← ${esc(t("back"))}</a></p><h1>${esc(t("sync_title"))}</h1>
+      <div class="card stack"><h2>${esc(t("sync_csv"))}</h2>
+        <div class="btns two"><a class="btn secondary" href="/api/seller/export/products.csv">⬇ ${esc(t("sync_export_products"))}</a>
+          <a class="btn secondary" href="/api/seller/export/orders.csv">⬇ ${esc(t("sync_export_orders"))}</a></div>
+        <label>${esc(t("sync_import_products"))}</label><input type="file" accept=".csv,text/csv" data-imp="products">
+        <label>${esc(t("sync_import_orders"))}</label><input type="file" accept=".csv,text/csv" data-imp="orders">
+        <div id="pv"></div></div>
+      <div class="card stack"><h2>${esc(t("sync_sheet"))}</h2>
+        ${sh.mode === "fake" ? `<p class="small notice">${esc(t("sync_test"))}</p>` : ""}
+        <p class="small">${esc(t("sync_sheet_help"))}</p>
+        ${sh.service_email ? `<div class="row"><input class="ltr grow" readonly value="${esc(sh.service_email)}"><button class="btn small secondary" id="cpe" type="button">${esc(t("copy"))}</button></div>` : ""}
+        <label for="sl">${esc(t("sync_link"))}</label><input id="sl" class="ltr" value="${esc(link)}" placeholder="https://docs.google.com/spreadsheets/d/...">
+        <div class="btns two"><button class="btn secondary" id="ssv">${esc(t("save"))}</button>
+          <button class="btn" id="snow" ${sh.connected ? "" : "disabled"}>🔄 ${esc(t("sync_now"))}</button></div>
+        ${sh.last_sync ? `<p class="small muted">${esc(t("sync_last", { t: ago(sh.last_sync) }))}</p>` : ""}
+        ${sh.last_error ? `<p class="small notice bad">${esc(sh.last_error)}</p>` : ""}
+        <p class="small muted">${esc(t("sync_orders_help"))}</p><div id="sr"></div></div>`, t("sync_title"), "more");
+    if ($("#cpe")) $("#cpe").onclick = () => copy(sh.service_email);
+    view.querySelectorAll("[data-imp]").forEach((input) => (input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      const kind = input.dataset.imp;
+      const text = await file.text();
+      try {
+        const r = await api(`/api/seller/import/${kind}`, { raw: new Blob([text], { type: "text/csv" }), type: "text/csv" });
+        const pl = r.plan;
+        $("#pv").innerHTML = `<p class="notice">${esc(t("sync_preview", { c: pl.create.length, u: pl.update.length, e: pl.errors.length }))}</p>
+          ${pl.errors.length ? `<ul class="reasons small">${pl.errors.slice(0, 20).map((e) => `<li>#${esc(e.line)} ${esc(t("e_" + e.error) !== "e_" + e.error ? t("e_" + e.error) : e.error)}</li>`).join("")}</ul>` : ""}
+          ${pl.create.length || pl.update.length ? `<button class="btn" id="apl">${esc(t("sync_apply"))}</button>` : ""}`;
+        if ($("#apl")) $("#apl").onclick = (ev) => busy(ev.currentTarget, async () => {
+          try {
+            const done = await api(`/api/seller/import/${kind}?apply=true`, { raw: new Blob([text], { type: "text/csv" }), type: "text/csv" });
+            const a = done.applied;
+            toast(t("sync_done", { c: Array.isArray(a.created) ? a.created.length : a.created, u: a.updated }));
+            $("#pv").innerHTML = ""; input.value = "";
+          } catch (e) { toast(errText(e), true); }
+        });
+      } catch (e) { toast(errText(e), true); }
+    }));
+    $("#ssv").onclick = (ev) => busy(ev.currentTarget, async () => {
+      try { await api("/api/seller/connections/sheets", { method: "PUT", body: { url: $("#sl").value.trim() } }); toast(t("saved")); route(); }
+      catch (e) { toast(errText(e), true); }
+    });
+    $("#snow").onclick = (ev) => busy(ev.currentTarget, async () => {
+      try {
+        const r = await api("/api/seller/sync/sheets", { body: {} });
+        toast(t("sync_done", { c: r.products.created + r.orders.created.length, u: r.products.updated + r.orders.updated }));
+        $("#sr").innerHTML = r.conflicts.length ? `<p class="small notice warn">${esc(t("sync_conflicts", { n: r.conflicts.length }))}</p>` : "";
+      } catch (e) { toast(errText(e), true); route(); }
+    });
   }
 
   function viewHelp() {

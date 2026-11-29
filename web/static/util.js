@@ -37,7 +37,8 @@
     }
     const key = "e_" + code;
     const s = t(key);
-    if (s !== key) return s;
+    const reason = e.detail && typeof e.detail === "object" && e.detail.reason ? ` (${e.detail.reason})` : "";
+    if (s !== key) return s + reason;
     const k2 = t(code);
     return k2 !== code ? k2 : t("error");
   }

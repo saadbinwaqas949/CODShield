@@ -60,12 +60,46 @@
         <h2 style="margin-top:20px">Failed events</h2>
         ${d.failed_events.length ? `<div class="scroll"><table><tr><th>When</th><th>Type</th><th>Error class</th></tr>${d.failed_events.map((f) =>
           `<tr><td>${esc(f.at.slice(0, 16).replace("T", " "))}</td><td>${esc(f.type)}</td><td>${esc(f.error)}</td></tr>`).join("")}</table></div>` : `<p class="muted">None.</p>`}
+        <h2 style="margin-top:20px">Integrations</h2>
+        <div class="kpis">
+          ${kpi("Parcels tracked by API (waiting)", d.courier_polling.waiting)}${kpi("Tracking failing", d.courier_polling.failing)}
+          ${kpi("Tracking stopped", d.courier_polling.stopped)}${kpi("SMS sent", d.sms.sent || 0)}${kpi("SMS failed", d.sms.failed || 0)}
+          ${kpi("Prepaid offered", d.prepaid.offered)}${kpi("Prepaid paid (real)", `${d.prepaid.paid} (${d.prepaid.paid_real})`)}
+          ${kpi("Return rate prepaid", d.prepaid.prepaid.return_rate_pct == null ? "—" : d.prepaid.prepaid.return_rate_pct + "%")}
+          ${kpi("Return rate COD", d.prepaid.cod.return_rate_pct == null ? "—" : d.prepaid.cod.return_rate_pct + "%")}
+        </div>
+        ${d.integrations.length ? `<p class="small">Accounts: ${d.integrations.map((i) => esc(`${i.provider} (${i.mode}): ${i.accounts}`)).join(" · ")}</p>` : ""}
+        <h2 style="margin-top:20px">Bill payments ${d.bills_to_review ? `<span class="pill warn">${d.bills_to_review} to check</span>` : ""}</h2>
+        <div id="pay"></div>
         <p class="small muted" style="margin-top:12px">No customer names, phones or addresses are shown here.</p>`;
+      loadPayments(token);
     } catch (e) {
       sessionStorage.removeItem("cs_admin");
       document.getElementById("login").classList.remove("hidden");
       out.innerHTML = `<p class="notice bad">${esc(e.status === 401 ? "Wrong token." : e.status === 503 ? "ADMIN_ACCESS_TOKEN is not set on the server." : "Could not load.")}</p>`;
     }
+  }
+  async function loadPayments(token) {
+    const box = document.getElementById("pay");
+    const r = await api("/api/admin/payments", { headers: { "X-Admin-Token": token } });
+    if (!r.payments.length) { box.innerHTML = `<p class="muted">None.</p>`; return; }
+    box.innerHTML = `<div class="scroll"><table><tr><th>When</th><th>Shop</th><th>Month</th><th>Amount</th><th>Method</th><th>Mode</th><th>Status</th><th>Reference</th><th>Proof</th><th></th></tr>
+      ${r.payments.map((p) => `<tr><td>${esc(p.created_at.slice(0, 16).replace("T", " "))}</td><td>${esc(p.shop)}</td><td>${esc(p.month)}</td>
+        <td>${esc(money(p.amount_rs))}</td><td>${esc(p.method)}</td><td>${esc(p.mode)}</td><td>${esc(p.status)}</td><td>${esc(p.reference || "")}</td>
+        <td>${p.has_proof ? `<button class="btn small secondary" data-proof="${p.id}">View</button>` : ""}</td>
+        <td>${p.status === "submitted" ? `<button class="btn small" data-ok="${p.id}">Approve</button> <button class="btn small danger" data-no="${p.id}">Reject</button>` : esc(p.note || "")}</td></tr>`).join("")}</table></div>`;
+    const headers = { "X-Admin-Token": token };
+    box.querySelectorAll("[data-proof]").forEach((b) => (b.onclick = async () => {
+      const res = await fetch(`/api/admin/payments/${b.dataset.proof}/proof`, { headers });
+      if (res.ok) window.open(URL.createObjectURL(await res.blob()), "_blank", "noopener");
+    }));
+    const decide = async (id, decision) => {
+      const note = decision === "reject" ? (window.prompt("Reason shown to the seller") || "") : "";
+      await api(`/api/admin/payments/${id}`, { body: { decision, note }, headers });
+      load();
+    };
+    box.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => decide(b.dataset.ok, "approve")));
+    box.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => decide(b.dataset.no, "reject")));
   }
   document.getElementById("login").onsubmit = (e) => { e.preventDefault(); sessionStorage.setItem("cs_admin", document.getElementById("tok").value); load(); };
   window.I18N.init("roman");

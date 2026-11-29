@@ -51,7 +51,9 @@ for (const [text, by] of Object.entries(shared.REASONS))
 // Each page's own strings: run its script until the I18N.extend call, capture the argument.
 const pages = {
   "web/static/shop.js": (src) => [src],
+  "web/static/i18n_more.js": (src) => [src],
   "web/confirm.html": scripts, "web/landing.html": scripts, "web/chat.html": scripts,
+  "web/track.html": scripts, "web/paid.html": scripts,
 };
 function scripts(html) {
   return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => s.includes("I18N.extend("));
