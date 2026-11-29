@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what changed, how it was checked.
 
+## 2026-11-29: Round 2b integrations (fake mode first)
+- **Couriers:** TCS from its official manual; Leopards, PostEx, Trax and M&P from community code (their own documents are behind merchant logins). Booking, labels, tracking and cancel where the source covers them; tracking polls with back-off; final statuses become normal outcome events; webhooks only trigger a re-check. Sellers can also book by hand and still get tracking when their account is saved.
+- **Bill payments:** manual screenshot flow with owner review, JazzCash and Safepay hosted checkout. Off until `BILL_PAYMENTS=on`.
+- **Prepaid link** for high-risk orders on the confirmation page, to the seller's own account; conversion and prepaid-vs-COD return rates on the results page and in `/admin`. Test payments never ship parcels with nothing to collect.
+- **SMS tracking link** through SendPK (chosen after checking prices and rules), with a customer tracking page and opt-out.
+- **Google Sheets and CSV** two-way sync for products and orders.
+- Checked: 133 offline tests (31 new) run every adapter against recorded replies. In the browser: TCS account, booking, label and tracking until the background poller marked the parcel delivered; the prepaid box on a high-risk confirmation page; the sync page; the payment result and tracking pages. Nothing was tested with real credentials (`docs/HONESTY.md`).
+
 ## 2026-11-29: Simple English as a third language; staying local
 - **English:** every page (seller app, shop, confirmation link, AI chat, landing) now has Roman Urdu, Urdu and simple English. A language picker replaces the old two-way button. A seller's language (`migrations/009_english.sql`) sets the default for their app, their shop and confirmation pages, and the WhatsApp confirmation message; customers can switch on any page. The AI chat page, which had fixed two-language labels, now uses the same strings. Risk reasons are shown in plain English too.
 - **Stale scripts:** the browser kept an old cached `i18n.js` and the landing page went blank. Static files are now always re-checked with the server (`Cache-Control: no-cache`, a cheap 304 when unchanged), and a missing language table no longer crashes a page.

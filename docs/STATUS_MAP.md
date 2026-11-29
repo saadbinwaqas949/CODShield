@@ -25,6 +25,21 @@ cleared ──> cancelled        confirmed ──> cancelled
 
 Cancelled, refused and returned orders put their reserved stock back exactly once.
 
+## Courier statuses
+Courier tracking (`courier_sync.py`) never writes a status itself: a final courier status becomes a `delivery.outcome` event with source `courier`, handled like the seller's own Delivered/Returned tap (same idempotency key, so an order gets one outcome, whoever reports it first). The map above did not change.
+
+| Courier says | Our outcome | Rule |
+|---|---|---|
+| TCS code `OK` | delivered | TCS manual, tracking example |
+| TCS code `RO` | returned | TCS manual ("Return To Origin" in payment examples) |
+| "Delivered", "Shipment Delivered", "Delivered on ..." | delivered | `couriers.map_status_text` |
+| "Returned to shipper", "Return to origin", "Delivered to shipper", "Return delivered" | returned | same |
+| words containing "refus" | refused | same |
+| "Out for delivery", "Being return", "Return in process", anything else | none: the order stays dispatched | conservative: only final words move it |
+Tests: `tests/test_couriers.py` (`test_status_words`, `test_tcs_tracking_moves_then_delivers_and_returns_map`, `test_tcs_account_book_track_until_delivered`).
+
+A paid **prepaid** link on a waiting order confirms it through the same `order.seller_decision` event as the seller's Confirm tap (`prepaid.py`), so `awaiting_confirmation/needs_human → confirmed` is unchanged.
+
 ## Change log
 
 **2026-11-29: `cleared → cancelled` and `confirmed → cancelled` added.**

@@ -45,7 +45,18 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `couriers/__init__.py` | Courier interface and adapter choice |
 | `couriers/manual.py` | Default: seller books their own courier; stores the name and tracking number they type |
 | `couriers/sandbox.py` | Fake tracking numbers for tests and demos |
-| `couriers/postex.py` | Verified PostEx endpoint facts only; refuses to book until the official field list is known |
+| `couriers/tcs.py` | TCS from its official manual: book, label, track, cancel |
+| `couriers/leopards.py`, `couriers/postex.py`, `couriers/trax.py`, `couriers/mnp.py` | Other couriers from community code; each SPEC lists what is unverified |
+| `courier_sync.py` | Tracking polls with back-off, final status -> outcome event, webhook nudges |
+| `httpclient.py`, `replay.py`, `fixtures/` | Outbound HTTP with retries; fake mode answers from recorded replies (each fixture names its source) |
+| `secretbox.py` | Encrypts sellers' courier/payment keys |
+| `payments/` | JazzCash and Safepay hosted checkout adapters (fake / sandbox / live) |
+| `billpay.py` | Sellers paying their bill: manual screenshot, hosted checkout, owner review |
+| `prepaid.py` | Prepaid option for high-risk orders, seller checks, conversion and return-rate numbers |
+| `sms.py` | SendPK tracking SMS: queue, hours, opt-out, retries |
+| `sync_rows.py`, `sheets.py` | CSV and Google Sheets two-way sync for products and orders |
+| `integrations_api.py` | Seller API for connections, labels, tracking, prepaid checks, bills, CSV and sheet sync |
+| `pay_api.py` | Public payment returns, fake checkout pages, Safepay and courier webhooks, tracking page API, prepaid on the confirmation link |
 | `data/areas.csv` | Areas and spellings for Lahore, Karachi, Islamabad, Rawalpindi |
 
 ## Web (`web/`)
@@ -54,11 +65,14 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `landing.html` | Landing page with honest pricing and sign-up |
 | `app.html`, `static/app.js` | Seller app (single page, hash routes) |
 | `shop.html`, `static/shop.js` | Customer order page for one shop |
-| `confirm.html` | Customer confirmation link page |
+| `confirm.html` | Customer confirmation link page (with the prepaid option on high-risk orders) |
+| `track.html` | Customer tracking page (`/t/<token>`), SMS opt-out |
+| `paid.html` | Result page after a hosted payment |
 | `chat.html` | Customer AI chat on a shop's chat link (three languages) |
 | `admin.html` | Admin view |
 | `call.html` | Older browser confirmation-call page |
 | `static/base.css` | Shared styles (mobile first, right-to-left aware) |
+| `static/i18n_more.js` | Seller app strings for connections, bills and sync (three languages) |
 | `static/i18n.js` | Roman Urdu, Urdu and simple English strings, risk reasons in all three, and the language picker |
 | `static/util.js` | Fetch wrapper, escaping, money, toasts, image shrinking |
 
@@ -69,6 +83,7 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `migrations/002`–`007` | Call sessions, address flags, event retries, product details and handoff, row security, drop unused vector column |
 | `migrations/008_seller_app.sql` | Seller sign-in and settings, sessions, product `active`, customer call opt-out, confirmation links, courier fields, billing meter, product photos, AI cost per seller |
 | `migrations/009_english.sql` | Sellers may choose English (`language` = `en`) |
+| `migrations/010_integrations.sql` | Seller integrations (encrypted keys), courier tracking, bill and prepaid payments, SMS queue, sheet sync snapshots |
 | `migrate.py` | Applies unapplied migrations and records them in `schema_migrations` |
 
 ## Scripts
@@ -90,6 +105,9 @@ One line per file: path, then purpose. Updated 2026-11-29 after the seller-app b
 | `test_seller_flow.py` | End to end: sign-up → products → shop order → risk → link → ship → delivered; tenancy, lockout, prices, stock, paste chat, demo script |
 | `test_products_admin.py` | Products and photos, AI-off import, settings, inbox, admin view, health check, `migrate.py` on an empty database |
 | `test_importers.py` | Product list and chat parsers, AI guard rails, model fallback |
+| `test_couriers.py` | Every courier adapter against recorded replies; polling, back-off, webhooks, labels, live switch |
+| `test_payments.py` | JazzCash hash/return checks, Safepay flow and webhook signature, bill payments end to end with owner review |
+| `test_prepaid_sms_sync.py` | Prepaid offer and payment rules, SMS queue/hours/opt-out, CSV and Google Sheets two-way sync, service-account JWT |
 | `test_i18n.py` | Runs the page scripts in Node: every string exists in Roman Urdu, Urdu and English |
 | `test_address_clean.py`, `test_actuarial_risk.py` | Address parser, city coverage, risk rules |
 | `test_sales_agent.py`, `test_sales_order_flow.py` | AI sales chat: read-back, stock, prices, handoff, images |

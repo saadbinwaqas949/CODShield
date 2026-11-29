@@ -1,6 +1,6 @@
 # CODShield
 
-An order desk for Pakistani sellers who sell on Facebook, Instagram and WhatsApp and get paid cash on delivery. In Roman Urdu, Urdu and simple English, built for a phone.
+An order desk for Pakistani sellers who sell on Facebook, Instagram and WhatsApp and get paid cash on delivery. In Roman Urdu, Urdu and simple English, built for a phone. Couriers (TCS, Leopards, PostEx, Trax, M&P), JazzCash/Safepay payments, SMS tracking links and Google Sheets/CSV sync sit behind adapters that run in fake mode until each is tested with real credentials (`docs/HONESTY.md`).
 
 - **Orders come in three ways, none needing Meta approval:** a shop link customers order from, an AI chat link that answers questions and takes orders, or the seller pastes a WhatsApp chat and the app turns it into an order.
 - **Every order is checked:** the address is cleaned and the order gets a return-risk score with reasons. Prices and stock always come from the seller's own product list, never from the AI or the customer.

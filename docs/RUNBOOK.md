@@ -31,6 +31,14 @@ GitHub's `image` job builds the same image on every push and runs a seller from 
 6. After deploy: open `/`, sign up a test shop with your own number, place one order on its shop link, ship it. It is your own data; nothing needs deleting.
 - Free plan: the service sleeps after 15 minutes without visitors and takes about a minute to wake (a customer opening a link waits that long). A paid instance stays awake.
 
+## Integrations
+- **Modes.** Everything starts in fake mode. Live needs your switch: `COURIERS_LIVE=tcs,leopards`, `PAYMENTS_LIVE=jazzcash`, `SMS_MODE=live`, `SHEETS_MODE=live` (plus their keys, `.env.example`). Never switch one on before a real test (`docs/OWNER_TODO.md`).
+- **Seller keys** for couriers and prepaid are encrypted with `SECRETS_ENC_KEY` (or `PHONE_ENC_KEY`). Back it up like `PHONE_ENC_KEY`; changing it makes saved keys unreadable (sellers re-enter them).
+- **Courier tracking** runs in the worker about once a minute (`WORKER_TICK_SECONDS`): each parcel is checked 60 minutes after shipping, then every 180 minutes (`COURIER_FIRST_POLL_MINUTES`, `COURIER_POLL_MINUTES`). Failures back off up to 12 hours and stop after 12 tries; `/admin` shows how many are failing or stopped. The seller can always tap Delivered/Returned.
+- **Courier webhooks:** each seller's courier screen shows a private address `/api/hooks/courier/<courier>/<token>`. A call only makes us re-check tracking.
+- **Bill payments:** manual screenshots wait in `/admin` → Bill payments → Approve/Reject (the reason is shown to the seller). Hosted payments are confirmed with the provider before they count; fake and sandbox ones never count as money.
+- **SMS:** queued after shipping, sent 9:00-21:00 Pakistan time, three tries. Customers stop it from the tracking page (`/t/<token>`).
+
 ## Database (Supabase)
 - New migration: add `migrations/NNN_name.sql` (idempotent: `IF NOT EXISTS`), test it on PGlite (the test harness applies every migration), then run `migrate.py` against Supabase.
 - Every new table needs `ALTER TABLE … ENABLE ROW LEVEL SECURITY;` (the app connects as the owner; Supabase's public API roles must see nothing). Migration 006 also removes their grants for future tables.
